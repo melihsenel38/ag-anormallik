@@ -13,15 +13,18 @@ Tasarım kararları (raporda belirtilmeli):
 import numpy as np
 import pandas as pd
 
-# Bağlantının kurulamadığını veya reddedildiğini gösteren conn_state değerleri.
-# Tanım tartışmaya açıktır; raporda gerekçelendirilmeli.
-BASARISIZ_DURUMLAR = {"S0", "REJ", "RSTOS0", "RSTRH", "SH", "SHR"}
+# TCP bağlantısının kurulamadığını veya reddedildiğini gösteren conn_state
+# değerleri. Yalnız TCP'ye uygulanır: UDP'de el sıkışma olmadığından tek yönlü
+# normal trafik (ör. mDNS yayını) da S0 görünür. UDP için ayrıca "yanıtsız"
+# oran (karşı taraftan hiç paket gelmemesi) hesaplanır.
+BASARISIZ_TCP_DURUMLAR = {"S0", "REJ", "RSTOS0", "RSTRH", "SH", "SHR"}
 
 OZELLIKLER = [
     "baglanti_sayisi", "farkli_hedef_ip", "farkli_hedef_port",
     "gonderilen_bayt", "alinan_bayt", "paket_sayisi",
     "sure_ort", "sure_medyan", "sure_maks",
-    "basarisiz_oran", "ara_zaman_ort", "ara_zaman_std",
+    "tcp_basarisiz_oran", "udp_yanitsiz_oran",
+    "ara_zaman_ort", "ara_zaman_std",
 ]
 
 
@@ -38,7 +41,11 @@ def pencere_ozellikleri(conn: pd.DataFrame, pencere_sn: int = 30,
     df = conn.copy()
     df["cihaz"] = df["id.orig_h"]
     df["pencere"] = (df["ts"] // pencere_sn * pencere_sn).astype("int64")
-    df["basarisiz"] = df["conn_state"].isin(BASARISIZ_DURUMLAR)
+    tcp = df["proto"].eq("tcp")
+    udp = df["proto"].eq("udp")
+    # Oranın paydası ilgili protokolün bağlantı sayısıdır; protokol yoksa NaN -> 0.
+    df["tcp_basarisiz"] = (tcp & df["conn_state"].isin(BASARISIZ_TCP_DURUMLAR)).where(tcp)
+    df["udp_yanitsiz"] = (udp & df["resp_pkts"].fillna(0).eq(0)).where(udp)
     df["paket"] = df["orig_pkts"].fillna(0) + df["resp_pkts"].fillna(0)
 
     g = df.groupby(["cihaz", "pencere"])
@@ -52,7 +59,8 @@ def pencere_ozellikleri(conn: pd.DataFrame, pencere_sn: int = 30,
         sure_ort=("duration", "mean"),
         sure_medyan=("duration", "median"),
         sure_maks=("duration", "max"),
-        basarisiz_oran=("basarisiz", "mean"),
+        tcp_basarisiz_oran=("tcp_basarisiz", "mean"),
+        udp_yanitsiz_oran=("udp_yanitsiz", "mean"),
     )
     tablo = tablo.join(g["ts"].apply(_ara_zaman).unstack())
 

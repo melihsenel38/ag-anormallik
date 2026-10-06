@@ -1,0 +1,28 @@
+{
+  "pencere": 30,
+  "egitim_saat": 5.0,
+  "yanlis_alarm": [
+    0.005,
+    0.01,
+    0.02
+  ],
+  "seed": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "min_pencere": 200,
+  "etiket": "duzeltilmis",
+  "egitim_pencere": 5813,
+  "dogrulama_pencere": 3024,
+  "test_pencere": 9450,
+  "test_saldiri_pencere": 1858,
+  "gecmisli_cihaz_sayisi": 13,
+  "test_sure_saat": 8.047406278583738,
+  "python": "3.12.15",
+  "sklearn": "1.9.1",
+  "pandas": "3.0.6",
+  "platform": "macOS-15.7.9-arm64-arm-64bit"
+}

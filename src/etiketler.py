@@ -57,6 +57,24 @@ def saldiri_akislari(csv_yollari) -> pd.DataFrame:
     return pd.concat(parcalar).drop_duplicates().reset_index(drop=True)
 
 
+# Etiket düzeltmesi (isteğe bağlı, raporda iki sürüm de verilir):
+# CICIDS2017 belgelerine göre Cuma günü Bot (Ares) C&C sunucusu 205.174.165.73,
+# enfekte makineler 192.168.10.5/.8/.9/.14/.15'tir. Resmî CSV'ler bu çiftlerin
+# öğleden sonraki bağlantılarını BENIGN işaretler; oysa Zeek kayıtları C&C
+# trafiğinin 17:00'ye kadar sürdüğünü gösterir. Düzeltilmiş sürümde bu çiftler
+# arasındaki bütün bağlantılar Bot sayılır.
+BOT_CC = "205.174.165.73"
+BOT_KURBANLAR = {"192.168.10.5", "192.168.10.8", "192.168.10.9",
+                 "192.168.10.14", "192.168.10.15"}
+
+
+def bot_duzeltmesi(conn: pd.DataFrame, bag_etiket: pd.Series) -> pd.Series:
+    oh, rh = conn["id.orig_h"].astype(str), conn["id.resp_h"].astype(str)
+    cift = ((oh.isin(BOT_KURBANLAR) & (rh == BOT_CC)) |
+            (rh.isin(BOT_KURBANLAR) & (oh == BOT_CC)))
+    return bag_etiket.where(~cift, "Bot")
+
+
 def baglantilari_etiketle(conn: pd.DataFrame, akislar: pd.DataFrame,
                           tolerans_dk: int = 1) -> pd.Series:
     """Her Zeek bağlantısı için saldırı türü; normal ise boş (NaN)."""

@@ -1,0 +1,11 @@
+# Büyük veri ve kayıtlar depoya girmez
+data/raw/*
+data/processed/*
+!data/**/.gitkeep
+*.pcap
+*.pcapng
+*.log
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store

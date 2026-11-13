@@ -189,6 +189,93 @@ def grafik_bot_saat():
     return yol
 
 
+def grafik_is_akisi():
+    from matplotlib.patches import FancyBboxPatch, Polygon
+    FAZ = {  # aşama: (dolgu, kenar)
+        "Hazırlık": ("#eeeeee", "#8c8c8c"),
+        "Veri işleme": ("#e3ecf6", "#4c78a8"),
+        "Modelleme ve test": ("#fbe4e2", "#e45756"),
+        "Raporlama": ("#e8f1e4", "#54a24b"),
+    }
+    fig, ax = plt.subplots(figsize=(9, 4.4))
+    ax.set_xlim(0, 10)
+    ax.set_ylim(-0.35, 4.75)
+    ax.axis("off")
+    W, H = 1.68, 0.86
+
+    def kutu(x, y, metin, faz, w=W, h=H):
+        dolgu, kenar = FAZ[faz]
+        ax.add_patch(FancyBboxPatch((x - w / 2, y - h / 2), w, h,
+                                    boxstyle="round,pad=0.02,rounding_size=0.08",
+                                    fc=dolgu, ec=kenar, lw=1.2))
+        ax.text(x, y, metin, ha="center", va="center", fontsize=8, linespacing=1.25)
+
+    def ok(x1, y1, x2, y2, etiket=None, ex=0, ey=0.09):
+        ax.annotate("", (x2, y2), (x1, y1),
+                    arrowprops=dict(arrowstyle="-|>", color="#333333", lw=1, mutation_scale=10))
+        if etiket:
+            ax.text((x1 + x2) / 2 + ex, (y1 + y2) / 2 + ey, etiket, ha="center",
+                    fontsize=7.5, style="italic", color="#333333")
+
+    def not_(x, y, metin):
+        ax.text(x, y, metin, ha="center", va="top", fontsize=7, color="#666666",
+                style="italic", linespacing=1.2)
+
+    y1, y2, y3 = 3.95, 2.0, 0.25
+    xs = [1.0, 3.0, 5.0, 7.0, 9.0]
+    # 1. satır (soldan sağa)
+    kutu(xs[0], y1, "1. Donanım\nenvanteri", "Hazırlık")
+    kutu(xs[1], y1, "2. Ortam kurulumu\n(Python, Zeek, Git)", "Hazırlık")
+    kutu(xs[2], y1, "3. Veri temini\n(CICIDS2017, MD5)", "Veri işleme")
+    kutu(xs[3], y1, "4. Zeek ile işleme\n(conn.log)", "Veri işleme")
+    kutu(xs[4], y1, "5. Özellik çıkarma\n(cihaz × 30 sn)", "Veri işleme")
+    for a, b in zip(xs, xs[1:]):
+        ok(a + W / 2, y1, b - W / 2, y1)
+    not_(xs[3], y1 - H / 2 - 0.06, "bare mode denendi,\nyön hatası → tam kip")
+    not_(xs[4], y1 - H / 2 - 0.06, "örnek kayıtla elle doğrulama;\nUDP için ayrı oran")
+    ok(xs[4], y1 - H / 2 - 0.42, xs[4], y2 + H / 2)
+
+    # 2. satır (sağdan sola)
+    kutu(xs[4], y2, "6. Model eğitimi\n(Pazartesi, 3 yöntem)", "Modelleme ve test")
+    kutu(xs[3], y2, "7. Eşik seçimi\n(doğrulama verisi)", "Modelleme ve test")
+    kutu(xs[2], y2, "8. Son test\n(Cuma)", "Modelleme ve test")
+    ok(xs[4] - W / 2, y2, xs[3] + W / 2, y2)
+    ok(xs[3] - W / 2, y2, xs[2] + W / 2, y2)
+    # karar
+    dx, dy = 0.8, 0.62
+    ax.add_patch(Polygon([(xs[1] - dx, y2), (xs[1], y2 + dy), (xs[1] + dx, y2), (xs[1], y2 - dy)],
+                         closed=True, fc="#fff6dc", ec="#c9a227", lw=1.2))
+    ax.text(xs[1], y2, "Alarmlar\netiketlerle\ntutarlı mı?", ha="center", va="center",
+            fontsize=7.6, linespacing=1.15)
+    ok(xs[2] - W / 2, y2, xs[1] + dx, y2)
+    kutu(xs[0] - 0.1, y2, "10. Sonuçların\nraporlanması", "Raporlama", w=1.45)
+    ok(xs[1] - dx, y2, xs[0] - 0.1 + 0.725, y2)
+    ax.text((xs[1] - dx + xs[0] + 0.625) / 2, y2 + 0.1, "Evet", ha="center", fontsize=7.5,
+            style="italic", color="#333333")
+    # hayır döngüsü
+    kutu(xs[2], y3, "9. Alarm kaynağı incelendi:\nBot etiketi eksik → düzeltilmiş etiket",
+         "Modelleme ve test", w=3.3, h=0.78)
+    ax.plot([xs[1], xs[1]], [y2 - dy, y3], color="#333333", lw=1)
+    ok(xs[1], y3, xs[2] - 1.65, y3)
+    ax.text(xs[1] - 0.12, (y2 - dy + y3) / 2, "Hayır", ha="right", fontsize=7.5,
+            style="italic", color="#333333")
+    ok(xs[2], y3 + 0.39, xs[2], y2 - H / 2)
+    ax.text(xs[2] + 0.1, (y3 + 0.39 + y2 - H / 2) / 2, "yeniden değerlendirme", ha="left",
+            va="center", fontsize=7.5, style="italic", color="#333333")
+
+    # aşama açıklaması
+    for i, (faz, (dolgu, kenar)) in enumerate(FAZ.items()):
+        x = 0.25 + i * 2.45
+        ax.add_patch(FancyBboxPatch((x, 4.55), 0.22, 0.14, boxstyle="round,pad=0.01",
+                                    fc=dolgu, ec=kenar, lw=1))
+        ax.text(x + 0.32, 4.62, faz, va="center", fontsize=7.8)
+    fig.tight_layout()
+    yol = GORSEL / "is_akisi.png"
+    fig.savefig(yol, dpi=200)
+    plt.close(fig)
+    return yol
+
+
 def grafik_akis():
     adimlar = ["PCAP\n(ham trafik)", "Zeek\nconn.log", "Cihaz × 30 sn\nözellik tablosu",
                "Model puanı\n(3 yöntem)", "Eşik\n(doğrulamada)", "Değerlendirme\n(etiketlerle)"]
@@ -350,9 +437,10 @@ s += [p("1. GİRİŞ", H1),
 
 # ---------- 2. Yapılan çalışmalar ----------
 s += [p("2. RAPOR DÖNEMİNDE YAPILAN ÇALIŞMALAR", H1),
-      p("Raporlanan dönemde yürütülen çalışmalar Tablo 2'de özetlenmiştir. Mevcut bilgisayar "
+      p("Raporlanan dönemde yürütülen çalışmaların iş akışı Şekil 1'de, ayrıntıları Tablo 2'de verilmiştir. Akışta, son testten sonra alarmların etiketlerle tutarlılığı denetlenmiş; tutarsızlığın kaynağı incelenerek etiket düzeltmesi yapılmış ve değerlendirme yinelenmiştir. Mevcut bilgisayar "
         "olanaklarının yeterli olduğu görüldüğünden ek donanım, bulut sunucusu veya ücretli "
         "servis kullanılmamıştır."),
+      sekil(grafik_is_akisi(), 4.4 / 9, "Rapor döneminde izlenen iş akışı."),
       tablo("Rapor döneminde yapılan çalışmalar",
             [["No", "Çalışma", "Çıktı"],
              ["1", "Donanım envanteri", "MacBook Air (Apple M4, arm64), 16 GB RAM, yaklaşık 110 GB boş disk."],
@@ -373,7 +461,7 @@ s += [p("2. RAPOR DÖNEMİNDE YAPILAN ÇALIŞMALAR", H1),
 # ---------- 3. Yöntem ----------
 s += [p("3. YÖNTEM", H1),
       p("3.1. Veri Akışı", H2),
-      p("Analiz hattı altı aşamadan oluşmaktadır (Şekil 1). Ham trafik kaydı Zeek ile bağlantı "
+      p("Analiz hattı altı aşamadan oluşmaktadır (Şekil 2). Ham trafik kaydı Zeek ile bağlantı "
         "kayıtlarına dönüştürülmekte, bağlantılar cihaz ve zaman penceresine göre "
         "gruplanmakta, her yöntem pencerelere bir anormallik puanı vermekte ve doğrulama "
         "verisinde belirlenen eşikle alarm üretilmektedir. Etiketler yalnızca son aşamada, "
@@ -437,7 +525,7 @@ s += [p("4. KARŞILAŞILAN SORUNLAR VE ALINAN KARARLAR", H1),
               "Belgelere dayalı bir kuralla düzeltilmiş etiket sürümü oluşturulmuş; iki sürüm de "
               "raporlanmıştır."]],
             [3.2 * cm, 6.8 * cm, 6.0 * cm]),
-      p("Bot etiketlerindeki eksiklik Şekil 2'de görülmektedir. Enfekte olduğu bilinen beş "
+      p("Bot etiketlerindeki eksiklik Şekil 3'te görülmektedir. Enfekte olduğu bilinen beş "
         "makinenin (192.168.10.5, .8, .9, .14, .15) C&amp;C sunucusuyla (205.174.165.73) "
         "bağlantıları gün boyunca sürerken resmî etiketler bu trafiği öğleden sonra normal olarak "
         "işaretlemektedir. Cihaz bazlı modelin bu saatlerde verdiği alarmların önemli bir kısmı "
@@ -451,7 +539,7 @@ s += [p("4. KARŞILAŞILAN SORUNLAR VE ALINAN KARARLAR", H1),
 s += [p("5. BULGULAR", H1),
       p("Düzeltilmiş etiketlerle %1 yanlış alarm bütçesinde elde edilen sonuçlar Tablo 5'te, "
         "saldırı türlerine göre yakalama oranları ve farklı bütçelerdeki Bot yakalama oranı "
-        "Şekil 3'te verilmiştir. Saldırı sütunları, ilgili saldırıya ait pencerelerin yüzde "
+        "Şekil 4'te verilmiştir. Saldırı sütunları, ilgili saldırıya ait pencerelerin yüzde "
         "kaçında alarm üretildiğini göstermektedir."),
       sonuc_tablosu("Düzeltilmiş etiketlerle sonuçlar (%1 yanlış alarm bütçesi)", duz, 0.01),
       sekil(grafik_yakalama(), 3.3 / 9,

@@ -262,6 +262,56 @@ kt = Table([[p(a, HUCRE_B), p(b, HUCRE), p(c, HUCRE)] for a, b, c in kunye],
 kt.setStyle(TableStyle([("FONTSIZE", (0, 0), (-1, -1), 12), ("BOTTOMPADDING", (0, 0), (-1, -1), 5)]))
 s += [kt, PageBreak()]
 
+# ---------- Projenin konusu ve kapsamı ----------
+ALT = ParagraphStyle("ALT", parent=H2, fontName="TNR-BI", spaceBefore=8)
+s += [p("PROJENİN KONUSU VE KAPSAMI", ParagraphStyle("KK", parent=H1, alignment=TA_CENTER)),
+      p("Bir ağdaki her cihazın (bilgisayar, sunucu, yazıcı vb.) kendine özgü bir iletişim "
+        "alışkanlığı vardır: gün içinde kaç bağlantı kurduğu, kaç farklı adres ve porta eriştiği, "
+        "ne kadar veri gönderip aldığı büyük ölçüde düzenlidir. Bu proje, ağ trafiğinden bu "
+        "alışkanlıkları öğrenen ve bir cihaz olağan davranışından belirgin biçimde saptığında "
+        "kullanıcıyı anlaşılır göstergelerle (ör. \"bağlantı sayısı olağanın çok üzerinde\") "
+        "uyaran bir yazılım prototipi geliştirmeyi amaçlamaktadır."),
+      p("Projenin araştırma yönü, sapmaların <i>her cihaz için ayrı ayrı</i> öğrenilen normal "
+        "davranışa göre mi, yoksa bütün ağ için tek bir ortak ölçüte göre mi değerlendirilmesi "
+        "gerektiğidir. Farklı kullanım alışkanlıklarına sahip cihazların tek bir ölçütle "
+        "değerlendirilmesi, olağan yoğunlukların gereksiz alarm üretmesine yol açabilir. Bu "
+        "nedenle proje, cihaz bazlı modellemenin yanlış alarm sayısı üzerindeki etkisini sabit "
+        "eşik ve ortak model yaklaşımlarıyla kontrollü ve tekrarlanabilir deneylerde "
+        "karşılaştırmaktadır (Tablo 1)."),
+      tablo("Projenin temel tanımları",
+            [["Başlık", "Açıklama"],
+             ["Amaç", "Ağ cihazlarının normal iletişim davranışından sapmaları belirlemek, kullanıcıya "
+              "açıklanabilir göstergelerle uyarı sunmak ve cihaz bazlı modellemenin yanlış alarm "
+              "üzerindeki etkisini ölçmek."],
+             ["Araştırma sorusu", "Cihazlara özgü normal trafik profilleri, ortak bir model veya sabit "
+              "eşik kullanmaya kıyasla benzer tespit oranında yanlış alarm sayısını azaltabilir mi?"],
+             ["Hipotez", "Cihaz bazlı profiller, cihazlar arasındaki kullanım farklarını dikkate "
+              "alarak belirli koşullarda yanlış alarm sayısını azaltabilir."],
+             ["Temel ayrım", "Anormallik, saldırı ile eş anlamlı değildir. Planlı yedekleme gibi normal "
+              "yoğunluklar da istatistiksel sapma oluşturabilir; yalnızca trafik özelliklerinden "
+              "niyet kesin olarak çıkarılamaz."]],
+            [3.4 * cm, 12.6 * cm]),
+      p("Kapsama dahil olanlar", ALT),
+      *maddeler([
+          "Kaydedilmiş ağ trafiğinin veya bağlantı kayıtlarının analiz edilmesi,",
+          "Cihaz ve zaman penceresi bazında trafik özelliklerinin çıkarılması,",
+          "Sabit eşik, ortak model ve cihaz bazlı model yaklaşımlarının karşılaştırılması,",
+          "Anormallik puanını ve gözlenen değişimleri gösteren yerel bir gösterge paneli,",
+          "Dış ağlardan yalıtılmış sanal bir test ağında, kendi sistemlerimiz üzerinde kontrollü "
+          "trafik üretilerek yapılacak deneyler."]),
+      p("Kapsam dışında bırakılanlar", ALT),
+      *maddeler([
+          "Şüpheli trafiğin otomatik olarak engellenmesi,",
+          "Üretim ortamında kullanılacak ticari bir güvenlik ürünü geliştirilmesi,",
+          "Bütün saldırı türlerinin tespit edilebileceği iddiası,",
+          "Kampüs, yurt veya üçüncü taraf ağlarında izinsiz test yapılması,",
+          "Zararlı yazılım çalıştırılması."]),
+      p("Veri ve çalışma ortamı", ALT),
+      p("İlk aşamada, araştırma amaçlı ücretsiz erişilebilen CICIDS2017 veri seti "
+        "(Sharafaldin vd., 2018) kullanılmaktadır. Bütün çalışmalar kişisel bilgisayar üzerinde, "
+        "ek donanım veya ücretli servis gerektirmeden yürütülmektedir. Aktif trafik deneyleri "
+        "yalnızca dış ağlardan yalıtılmış, bize ait sanal test sistemlerinde yapılacaktır.")]
+
 # ---------- Özet ----------
 cb1, oi1, se1 = (duz.loc[(0.01, y)] for y in ("cihaz_bazli_if", "ortak_if", "sabit_esik"))
 s += [p("ÖZET", ParagraphStyle("OZ", parent=H1, alignment=TA_CENTER)),
@@ -294,18 +344,6 @@ s += [p("1. GİRİŞ", H1),
         "farklı kullanım alışkanlıklarına sahip cihazların tek bir ortak ölçütle "
         "değerlendirilmesi yanlış alarmları artırabilir. Bu çalışma, cihaza özgü normal davranış "
         "profillerinin bu soruna katkısını incelemektedir."),
-      tablo("Projenin temel tanımları",
-            [["Başlık", "Açıklama"],
-             ["Araştırma sorusu", "Cihazlara özgü normal trafik profilleri, ortak bir model veya sabit "
-              "eşik kullanmaya kıyasla benzer tespit oranında yanlış alarm sayısını azaltabilir mi?"],
-             ["Hipotez", "Cihaz bazlı profiller, cihazlar arasındaki kullanım farklarını dikkate "
-              "alarak belirli koşullarda yanlış alarm sayısını azaltabilir."],
-             ["Temel ayrım", "Anormallik, saldırı ile eş anlamlı değildir. Planlı yedekleme gibi normal "
-              "yoğunluklar da istatistiksel sapma oluşturabilir; yalnızca trafik özelliklerinden "
-              "niyet kesin olarak çıkarılamaz."],
-             ["Kapsam dışı", "Otomatik trafik engelleme, üretim ortamı ürünü, bütün saldırıları "
-              "yakalama iddiası, izinsiz ağlarda test, zararlı yazılım çalıştırma."]],
-            [3.4 * cm, 12.6 * cm]),
       p("Bu rapor bir ara ilerleme raporudur. Verilen sonuçlar tek bir eğitim ve tek bir test "
         "gününe dayanmakta olup genellenemez. İzole sanal laboratuvar ortamı henüz kurulmamış, "
         "kendi trafik deneylerimiz henüz yapılmamıştır.", NOT)]
@@ -465,24 +503,6 @@ s += [p("7. SINIRLILIKLAR", H1),
           "güncel gerçek ağlara doğrudan aktarılamaz.",
           "Etiket eşlemesi adres çifti ve dakika düzeyinde yapılmaktadır; CICFlowMeter ve Zeek "
           "akış tanımları birebir örtüşmemektedir."])]
-
-# ---------- 8. Sonraki adımlar ----------
-s += [p("8. SONRAKİ ÇALIŞMA PLANI", H1),
-      p("Bir sonraki dönemde yapılması planlanan çalışmalar öncelik sırasıyla Tablo 8'de "
-        "verilmiştir."),
-      tablo("Sonraki dönem için planlanan çalışmalar",
-            [["Sıra", "Çalışma", "Amaç"],
-             ["1", "Danışman görüşü", "Kapsamın ve araştırma sorusunun netleştirilmesi."],
-             ["2", "Kalan günlerin eklenmesi (Salı–Perşembe, ~32 GB)", "Ek test oturumları; günler "
-              "arası değişkenlik ve güven aralığı; kaba kuvvet, DoS ve web saldırıları."],
-             ["3", "Yeni cihaz politikası ve hibrit yöntem", "Geçmişi olmayan cihazlar için ayrı eşik; "
-              "sabit eşik ile cihaz bazlı modelin birleştirilmesi."],
-             ["4", "Literatür taraması", "Özgün katkının belirlenmesi."],
-             ["5", "İzole sanal laboratuvar (UTM)", "Bağımsız olay günlüğüyle etiketlenmiş "
-              "kontrollü deneyler."],
-             ["6", "Yerel gösterge paneli", "Anormallik puanları ve gözlenen değişimlerin "
-              "kullanıcıya sunulması."]],
-            [1.1 * cm, 6.0 * cm, 8.9 * cm])]
 
 # ---------- Kaynaklar ----------
 s += [p("KAYNAKLAR", H1),

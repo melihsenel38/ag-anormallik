@@ -321,8 +321,48 @@ def sayfa_ic(canvas, doc):
     canvas.setLineWidth(0.4)
     canvas.line(2.5 * cm, A4[1] - 1.75 * cm, A4[0] - 2.5 * cm, A4[1] - 1.75 * cm)
     canvas.setFont("TNR", 10.5)
-    canvas.drawCentredString(A4[0] / 2, 1.4 * cm, str(doc.page - 1))
+    canvas.drawCentredString(A4[0] / 2, 1.4 * cm, doc.sayfa_no(doc.page))
     canvas.restoreState()
+
+
+def roma(n):
+    sonuc = ""
+    for deger, harf in ((10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i")):
+        while n >= deger:
+            sonuc += harf
+            n -= deger
+    return sonuc
+
+
+class RaporBelgesi(SimpleDocTemplate):
+    """İçindekiler girdilerini ve PDF yer imlerini başlıklardan üretir."""
+    SEVIYE = {"H1": 0, "OZ": 0, "KK": 0, "SK": 0, "H2": 1}
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.ana_baslangic = 10 ** 6  # ana metnin başladığı fiziksel sayfa
+        self._imler = 0
+
+    def beforeDocument(self):
+        self._imler = 0  # her derleme geçişinde aynı anahtarlar üretilsin
+
+    def sayfa_no(self, sayfa):
+        if sayfa < self.ana_baslangic:
+            return roma(sayfa - 1)
+        return str(sayfa - self.ana_baslangic + 1)
+
+    def afterFlowable(self, f):
+        if not isinstance(f, Paragraph) or f.style.name not in self.SEVIYE:
+            return
+        if f.style.name == "KK":
+            self.ana_baslangic = self.page
+        seviye = self.SEVIYE[f.style.name]
+        metin = f.getPlainText()
+        self._imler += 1
+        anahtar = f"im{self._imler}"
+        self.canv.bookmarkPage(anahtar)
+        self.canv.addOutlineEntry(metin, anahtar, level=seviye, closed=True)
+        self.notify("TOCEntry", (seviye, metin, self.page, anahtar))
 
 
 ORTA = ParagraphStyle("O", parent=N0, alignment=TA_CENTER)
@@ -348,6 +388,75 @@ kt = Table([[p(a, HUCRE_B), p(b, HUCRE), p(c, HUCRE)] for a, b, c in kunye],
            colWidths=[3 * cm, 0.5 * cm, 7.5 * cm], hAlign="CENTER")
 kt.setStyle(TableStyle([("FONTSIZE", (0, 0), (-1, -1), 12), ("BOTTOMPADDING", (0, 0), (-1, -1), 5)]))
 s += [kt, PageBreak()]
+
+# ---------- İçindekiler ----------
+from reportlab.platypus.tableofcontents import TableOfContents
+# Girdilere fiziksel sayfa verilir; görünen numara (i, ii, 1, 2...) burada üretilir.
+icindekiler = TableOfContents(dotsMinLevel=0, rightColumnWidth=1.2 * cm,
+                              formatter=lambda sayfa: doc.sayfa_no(sayfa))
+icindekiler.levelStyles = [
+    ParagraphStyle("IC0", fontName="TNR-B", fontSize=11.5, leading=15, leftIndent=0,
+                   firstLineIndent=0, spaceBefore=5),
+    ParagraphStyle("IC1", fontName="TNR", fontSize=11, leading=14.5, leftIndent=0.8 * cm,
+                   firstLineIndent=0, spaceBefore=1),
+]
+s += [p("İÇİNDEKİLER", ParagraphStyle("IC", parent=H1, alignment=TA_CENTER, spaceAfter=14)),
+      icindekiler, PageBreak()]
+
+# ---------- Simgeler ve kısaltmalar ----------
+SIMGELER = [
+    ("%", "Yüzde"),
+    ("~", "Yaklaşık"),
+    ("×", "Eşleştirme (ör. cihaz × pencere: her cihaz ve zaman penceresi çifti)"),
+    ("→", "Dönüşüm veya sonuç"),
+    ("GB", "Gigabayt"),
+    ("MB", "Megabayt"),
+    ("s", "Saniye"),
+]
+KISALTMALAR = [
+    ("C&amp;C", "Command and Control (Komuta ve Kontrol)"),
+    ("CICIDS2017", "Canadian Institute for Cybersecurity Intrusion Detection Dataset 2017 "
+                   "(Kanada Siber Güvenlik Enstitüsü Saldırı Tespit Veri Seti)"),
+    ("DDoS", "Distributed Denial of Service (Dağıtık Hizmet Engelleme)"),
+    ("IF", "Isolation Forest (Yalıtım Ormanı)"),
+    ("IP", "Internet Protocol (İnternet Protokolü)"),
+    ("MD5", "Message-Digest Algorithm 5 (Mesaj Özeti Algoritması 5)"),
+    ("mDNS", "Multicast Domain Name System (Çok Noktaya Yayın Alan Adı Sistemi)"),
+    ("PCAP", "Packet Capture (Paket Yakalama dosya biçimi)"),
+    ("RAM", "Random Access Memory (Rastgele Erişimli Bellek)"),
+    ("ROC-AUC", "Receiver Operating Characteristic – Area Under the Curve "
+                "(ROC Eğrisi Altında Kalan Alan)"),
+    ("S0", "Zeek bağlantı durumu: bağlantı isteği görülmüş, yanıt görülmemiş"),
+    ("TCP", "Transmission Control Protocol (İletim Kontrol Protokolü)"),
+    ("UDP", "User Datagram Protocol (Kullanıcı Veri Birimi Protokolü)"),
+    ("UTC", "Coordinated Universal Time (Eşgüdümlü Evrensel Zaman)"),
+    ("ÖÖ / ÖS", "Öğleden önce / Öğleden sonra"),
+    ("ör.", "Örneğin"),
+    ("t.y.", "Tarih yok"),
+    ("vb.", "Ve benzeri"),
+    ("vd.", "Ve diğerleri"),
+]
+LISTE = ParagraphStyle("L", parent=N0, fontSize=11.5, leading=15, alignment=TA_LEFT, spaceAfter=0)
+LISTE_B = ParagraphStyle("LB", parent=LISTE, fontName="TNR-B")
+
+
+def liste_tablosu(satirlar):
+    t = Table([[p(a, LISTE_B), p(":", LISTE), p(b, LISTE)] for a, b in satirlar],
+              colWidths=[2.8 * cm, 0.4 * cm, 12.8 * cm], hAlign="LEFT")
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
+                           ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                           ("TOPPADDING", (0, 0), (-1, -1), 2.5),
+                           ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5)]))
+    return t
+
+
+s += [p("SİMGELER VE KISALTMALAR", ParagraphStyle("SK", parent=H1, alignment=TA_CENTER,
+                                                  spaceAfter=12)),
+      p("Simgeler", ParagraphStyle("SKA", parent=H2, spaceBefore=4, spaceAfter=6)),
+      liste_tablosu(SIMGELER),
+      p("Kısaltmalar", ParagraphStyle("SKA2", parent=H2, spaceBefore=14, spaceAfter=6)),
+      liste_tablosu(KISALTMALAR),
+      PageBreak()]
 
 # ---------- Projenin konusu ve kapsamı ----------
 ALT = ParagraphStyle("ALT", parent=H2, fontName="TNR-BI", spaceBefore=8)
@@ -616,9 +725,9 @@ s += [p("EK-A. YENİDEN ÇALIŞTIRMA BİLGİLERİ", H1),
         ".venv/bin/python src/deney_cicids.py --etiket duzeltilmis</font>",
         ParagraphStyle("KOD", parent=N0, leftIndent=0.6 * cm, leading=13))]
 
-doc = SimpleDocTemplate(str(CIKTI), pagesize=A4, leftMargin=2.5 * cm, rightMargin=2.5 * cm,
+doc = RaporBelgesi(str(CIKTI), pagesize=A4, leftMargin=2.5 * cm, rightMargin=2.5 * cm,
                         topMargin=2.4 * cm, bottomMargin=2.2 * cm,
                         title="Cihaz Davranışına Dayalı Ağ Trafiği Anormallik Tespiti - Ara İlerleme Raporu",
                         author=HAZIRLAYAN.title())
-doc.build(s, onFirstPage=sayfa_kapak, onLaterPages=sayfa_ic)
+doc.multiBuild(s, onFirstPage=sayfa_kapak, onLaterPages=sayfa_ic)
 print(CIKTI)

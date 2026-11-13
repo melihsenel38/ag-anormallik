@@ -9,3 +9,5 @@ data/processed/*
 __pycache__/
 .ipynb_checkpoints/
 .DS_Store
+app/AgGozlem/.build/
+app/dist/

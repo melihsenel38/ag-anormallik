@@ -1,0 +1,67 @@
+Ses üretim aracına sahne sahne yapıştırın. <break> etiketleri duraklamadır.
+Her cümleyi ayrı üretmek, filme hizalamayı kolaylaştırır.
+
+[Sahne 1 — Açılış]
+Cihaz davranışına dayalı <break time="0.3s"/> ağ trafiği <break time="0.3s"/> anormallik tespiti.
+Bu kısa filmde <break time="0.3s"/> projenin nasıl çalıştığını <break time="0.3s"/> adım adım göreceğiz.
+
+[Sahne 2 — Sorun]
+Bir ağdaki her cihazın <break time="0.3s"/> kendine özgü bir iletişim alışkanlığı vardır.
+Bir sunucu dakikada yüzlerce bağlantı kurarken, <break time="0.6s"/> bir istemci yalnızca birkaç bağlantı kurabilir.
+Bütün cihazlara tek bir ölçüt uygulanırsa, <break time="0.3s"/> sunucunun olağan yoğunluğu bile <break time="0.3s"/> alarm üretebilir.
+Projenin sorusu şu: <break time="1.0s"/> Her cihaz için ayrı bir normal davranış öğrenmek, <break time="0.3s"/> yanlış alarmları azaltır mı?
+
+[Sahne 3 — Veri ve bağlantı kayıtları]
+Çalışmada si-ay-si-ay-di-es iki bin on yedi veri setinin iki günü kullanıldı.
+Pazartesi yalnızca normal trafik içeriyor; <break time="0.6s"/> Cuma ise <break time="0.3s"/> Bot, <break time="0.3s"/> port taraması <break time="0.3s"/> ve di-dos saldırıları barındırıyor.
+Ham paket kayıtları zik ile bağlantı kayıtlarına dönüştürülür: <break time="0.6s"/> kim, kime, hangi portla, ne kadar veri gönderdi.
+Yaklaşık on bir gigabaytlık Pazartesi kaydı, <break time="0.3s"/> altmış altı saniyede <break time="0.3s"/> üç yüz yetmiş beş bin bağlantıya dönüştü.
+
+[Sahne 4 — Cihaz × 30 saniye özellikleri]
+Ardından her cihazın trafiği <break time="0.3s"/> otuz saniyelik pencerelere bölünür.
+Her pencere için <break time="0.3s"/> on üç özellik hesaplanır: <break time="0.6s"/> bağlantı sayısı, <break time="0.3s"/> farklı hedef sayısı, <break time="0.3s"/> gönderilen bayt, <break time="0.3s"/> başarısız bağlantı oranı gibi.
+Böylece her cihazın <break time="0.3s"/> her yarım dakikası, <break time="0.3s"/> bir sayı satırıyla özetlenmiş olur.
+
+[Sahne 5 — Normal davranışı öğrenme]
+Modeller yalnızca normal trafikle, <break time="0.6s"/> Pazartesi gününün ilk beş saatiyle eğitilir.
+Üç yöntem karşılaştırılır.
+Sabit eşik, <break time="0.3s"/> her özellik için normal günün üst sınırını kullanır.
+Ortak model, bütün cihazlar için tek bir ay-so-ley-şın for-ıst öğrenir.
+Cihaz bazlı yaklaşımda ise <break time="0.3s"/> yeterli geçmişi olan her cihazın <break time="0.3s"/> kendi modeli vardır.
+
+[Sahne 6 — Isolation Forest sezgisi]
+Ay-so-ley-şın for-ıst'ın fikri basittir: <break time="0.3s"/> veriyi rastgele çizgilerle böler.
+Olağan noktaları ayırmak için çok sayıda bölme gerekir; <break time="0.6s"/> olağan dışı bir nokta ise birkaç bölmede <break time="0.3s"/> yalnız kalır.
+Bir noktanın <break time="0.3s"/> ne kadar çabuk yalnız kaldığı, <break time="0.6s"/> onun anormallik puanı olur.
+
+[Sahne 7 — Alarm eşiği]
+Alarm eşiği, <break time="0.3s"/> Pazartesinin son üç saatinden oluşan <break time="0.3s"/> doğrulama verisinde seçilir.
+Örneğin yüzde birlik bütçede, <break time="0.3s"/> normal pencerelerin yalnızca yüzde biri <break time="0.3s"/> eşiği aşacak şekilde ayarlanır.
+Böylece üç yöntem <break time="0.3s"/> aynı yanlış alarm bütçesiyle <break time="0.3s"/> adil biçimde karşılaştırılır; <break time="0.6s"/> Cuma verisine bakılarak <break time="0.3s"/> hiçbir ayar değiştirilmez.
+
+[Sahne 8 — Cuma: son test]
+Ardından modeller, <break time="0.3s"/> hiç görmedikleri <break time="0.3s"/> Cuma gününde test edilir.
+Sabahtan itibaren Bot trafiği başlar; <break time="0.3s"/> öğleden sonra port taraması ve di-dos saldırısı gelir.
+Gerçek etiketler modele hiç verilmez; <break time="0.6s"/> yalnızca alarmların doğru olup olmadığını ölçmek için kullanılır.
+
+[Sahne 9 — Bir bulgu: eksik etiketler]
+Test sırasında ilginç bir şey fark edildi.
+Alarmların bir kısmı, <break time="0.3s"/> Bot bulaşmış beş makinede, <break time="0.3s"/> öğleden sonra yoğunlaşıyordu.
+Kayıtlar incelendiğinde <break time="0.3s"/> bu makinelerin saldırganın komuta sunucusuyla <break time="0.3s"/> akşama kadar haberleştiği görüldü; <break time="0.6s"/> ama resmî etiketler <break time="0.3s"/> Bot trafiğini <break time="0.3s"/> öğle saatinde bitiriyordu.
+Bu nedenle <break time="0.3s"/> belgelere dayalı, <break time="0.3s"/> düzeltilmiş bir etiket sürümü hazırlandı <break time="0.6s"/> ve iki sürüm de raporlandı.
+
+[Sahne 10 — Sonuçlar]
+Düzeltilmiş etiketlerle, <break time="0.3s"/> yüzde birlik bütçede <break time="0.3s"/> üç yöntem saatte yaklaşık <break time="0.3s"/> on üç ile on dört yanlış alarm üretti.
+Cihaz bazlı model, Bot pencerelerinin yüzde yirmi dokuzunu yakaladı; <break time="0.6s"/> ortak model yüzde yirmi bir, <break time="0.3s"/> sabit eşik ise yüzde bir.
+Buna karşılık <break time="0.3s"/> di-dos saldırısının tamamını, <break time="0.6s"/> en basit yöntem olan <break time="0.3s"/> sabit eşik yakaladı.
+Cihaz bazlı model, <break time="0.3s"/> geçmişini bildiği cihazların değişimini daha iyi fark ediyor; <break time="0.6s"/> saldırgan ise <break time="0.3s"/> daha önce hiç görülmemiş bir adresten geldiğinde <break time="0.3s"/> zorlanıyor.
+Yani <break time="0.3s"/> hipotez bu biçimiyle desteklenmedi; <break time="1.0s"/> ama her yöntemin <break time="0.3s"/> farklı bir sapma türünde güçlü olduğu görüldü.
+
+[Sahne 11 — Ağ Gözlem uygulaması]
+Bütün bu süreç, <break time="0.3s"/> Ağ Gözlem adlı <break time="0.3s"/> mek-o-es uygulamasıyla görselleştirildi.
+Uygulama Cuma gününü <break time="0.3s"/> hızlandırılmış olarak yeniden oynatır; <break time="0.6s"/> ağ haritasında <break time="0.3s"/> alarm veren cihazlar <break time="0.3s"/> kırmızıya döner.
+Bir cihaz seçildiğinde, <break time="0.3s"/> normal profiline göre <break time="0.3s"/> hangi özelliklerin saptığı gösterilir.
+
+[Sahne 12 — Kapanış]
+Özetle: <break time="1.0s"/> paketler bağlantılara, <break time="0.3s"/> bağlantılar cihaz davranışına, <break time="0.6s"/> davranıştaki sapmalar da <break time="0.3s"/> alarmlara dönüşüyor.
+Sonuçlar <break time="0.3s"/> tek bir test gününe dayanan <break time="0.3s"/> ön bulgulardır. <break time="1.0s"/> İzlediğiniz için teşekkürler.

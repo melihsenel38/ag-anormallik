@@ -6,8 +6,12 @@
     .venv/bin/python docs/film/film_olustur.py --onizleme s04 --kesir 0.1 0.5 0.9
     .venv/bin/python docs/film/film_olustur.py --sahne s04      # tek sahnenin videosu
 
-Seslendirme macOS'un Türkçe sesi (Yelda) ile `say` komutundan üretilir ve
-önbelleğe alınır. Sahne süreleri cümle sürelerinden hesaplanır.
+Film konuşmasızdır: ses izi fon müziği ve ses efektlerinden oluşur
+(ses_efektleri.py), altyazılar ekranda okunur. Sahne süreleri, altyazıların
+okunabileceği süreyi vermek için cümlelerin sentetik konuşma sürelerinden
+hesaplanır (macOS `say`, Yelda; yalnızca süre ölçümü için, önbellekli).
+    .venv/bin/python docs/film/film_olustur.py --sesi-yenile    # yalnızca sesi değiştir
+    .venv/bin/python docs/film/film_olustur.py --anlatim        # konuşmalı sürüm
 """
 import argparse
 import hashlib
@@ -73,6 +77,32 @@ def zamanlama():
     YAPI.mkdir(exist_ok=True)
     (YAPI / "zamanlama.json").write_text(json.dumps(sonuc, ensure_ascii=False, indent=1))
     return sonuc
+
+
+def efekt_izi(zam) -> Path:
+    """Konuşmasız ses izi: fon müziği + sahne geçişleri + olay efektleri (stereo 44,1 kHz)."""
+    import ses_efektleri as se
+    iz = se.film_sesi(zam)
+    veri = (np.clip(iz, -1, 1) * 32767).astype("<i2")
+    yol = YAPI / "efektler.wav"
+    with wave.open(str(yol), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(se.SR)
+        w.writeframes(veri.tobytes())
+    return yol
+
+
+def sesle(zam, anlatim=False):
+    """Hazır sessiz videoya ses izini ekleyip son filmi yazar."""
+    sessiz = YAPI / "sessiz.mp4"
+    ses = ses_izi(zam) if anlatim else efekt_izi(zam)
+    subprocess.run([ffmpeg(), "-y", "-loglevel", "error", "-i", str(sessiz), "-i", str(ses),
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest",
+                    "-metadata", "title=Cihaz Davranışına Dayalı Ağ Trafiği Anormallik Tespiti",
+                    "-movflags", "+faststart", str(CIKTI)], check=True)
+    print(f"Hazır: {CIKTI} ({CIKTI.stat().st_size / 1e6:.1f} MB, {sum(z['T'] for z in zam):.0f} sn, "
+          f"ses: {'anlatım' if anlatim else 'efektler + fon müziği'})")
 
 
 def ses_izi(zam) -> Path:
@@ -167,6 +197,8 @@ def main():
     a.add_argument("--kesir", nargs="*", type=float, default=[])
     a.add_argument("--sahne")
     a.add_argument("--surec", type=int, default=8)
+    a.add_argument("--anlatim", action="store_true", help="efektler yerine sentetik konuşma sesi")
+    a.add_argument("--sesi-yenile", action="store_true", help="videoyu yeniden çizmeden yalnızca sesi değiştir")
     x = a.parse_args()
 
     zam = zamanlama()
@@ -181,6 +213,9 @@ def main():
     if x.sahne:
         print(sahne_videosu((x.sahne, zam)))
         return
+    if x.sesi_yenile:
+        sesle(zam, x.anlatim)
+        return
 
     print("Sahneler çiziliyor…")
     with Pool(x.surec) as havuz:
@@ -190,12 +225,8 @@ def main():
     sessiz = YAPI / "sessiz.mp4"
     subprocess.run([ffmpeg(), "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(liste),
                     "-c", "copy", str(sessiz)], check=True)
-    anlatim = ses_izi(zam)
-    subprocess.run([ffmpeg(), "-y", "-loglevel", "error", "-i", str(sessiz), "-i", str(anlatim),
-                    "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest",
-                    "-metadata", "title=Cihaz Davranışına Dayalı Ağ Trafiği Anormallik Tespiti",
-                    "-movflags", "+faststart", str(CIKTI)], check=True)
-    print(f"Hazır: {CIKTI} ({CIKTI.stat().st_size / 1e6:.1f} MB, {sum(z['T'] for z in zam):.0f} sn)")
+    sesle(zam, x.anlatim)
+
 
 
 if __name__ == "__main__":

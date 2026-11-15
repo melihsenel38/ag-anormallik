@@ -11,3 +11,4 @@ __pycache__/
 .DS_Store
 app/AgGozlem/.build/
 app/dist/
+docs/film/build/

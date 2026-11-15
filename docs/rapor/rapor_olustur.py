@@ -557,7 +557,7 @@ s += [p("2. RAPOR DÖNEMİNDE YAPILAN ÇALIŞMALAR", H1),
               "(pandas, scikit-learn, streamlit, plotly); Git sürüm kontrolü."],
              ["3", "Özellik çıkarma hattı", "Zeek conn.log okuyucusu ve cihaz × pencere özellik "
               "tablosu; örnek kayıt üzerinde ham verilerle elle doğrulama."],
-             ["4", "Veri temini", "CICIDS2017 Pazartesi (10,8 GB) ve Cuma (8,2 GB) PCAP kayıtları ile "
+             ["4", "Veri temini", "CICIDS2017 Pazartesi (10,8 GB) ve Cuma (8,8 GB) PCAP kayıtları ile "
               "etiketli akış dosyaları (272 MB); MD5 özetleri resmî değerlerle doğrulanmıştır."],
              ["5", "Zeek ile işleme", "Pazartesi kaydı 66 s, Cuma kaydı 68 s; en yüksek bellek "
               "kullanımı yaklaşık 140 MB."],

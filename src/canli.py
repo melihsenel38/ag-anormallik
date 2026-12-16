@@ -39,12 +39,14 @@ CANLI = Path(os.environ.get("AGGOZLEM_CANLI", KOK / "data/canli"))   # test içi
 ZEEK_DIZIN = CANLI / "zeek"           # her dinlenen arayüz için bir alt klasör: zeek/<arayüz>/conn.log
 OGRENME = CANLI / "ogrenme.csv"
 MODEL = CANLI / "model.joblib"
+PUANLAR = CANLI / "puanlar.csv"         # model varken puanlanan her pencere (kalıcı kayıt)
 CIKTI = CANLI / "veri.json"
 AYAR = KOK / "lab/ag_ayarlari.json"
 OLAYLAR = KOK / "lab/olaylar.jsonl"
 
 PENCERE = 30
-BEKLEME = 75            # sn: pencere bitişinden sonra geç gelen bağlantılar için pay
+BEKLEME_VARSAYILAN = 150   # sn: pencere bitişinden sonra geç gelen bağlantılar için pay
+                           # (ag_ayarlari.json "bekleme_sn" ile değiştirilebilir)
 GOSTER_SAAT = 2.0       # veri dosyasında tutulan geçmiş
 YAZ_ARALIK = 2.0        # sn
 BUTCELER = [0.005, 0.01, 0.02]
@@ -127,6 +129,16 @@ def _sayi(x):
     return 0.0 if np.isnan(x) else x
 
 
+def yonetim_mi(k, ay):
+    """Mac (gözlemci/yönetim) ile laboratuvar makineleri arasındaki SSH bağlantısı mı?"""
+    yonetici = {ip for ip, c in ay["cihazlar"].items() if "gözlemci" in c.get("ad", "").lower()}
+    try:
+        port = int(float(k.get("id.resp_p")))
+    except (TypeError, ValueError):
+        return False
+    return port == 22 and (k.get("id.orig_h") in yonetici or k.get("id.resp_h") in yonetici)
+
+
 def tabloya(kayitlar):
     df = pd.DataFrame(kayitlar).replace({"-": np.nan, "(empty)": np.nan})
     for s in SAYISAL:
@@ -183,8 +195,10 @@ def _profil(df):
 class Izleyici:
     def __init__(self):
         self.ay = ayarlar()
+        self.bekleme = int(self.ay.get("bekleme_sn", BEKLEME_VARSAYILAN))
         self.izleyiciler = {}                # conn.log yolu -> ConnIzleyici
-        self.gorulen = {}                    # yinelenen bağlantı anahtarı -> ts (iki arayüzde görülenler)
+        self.gorulen = {}                    # bağlantı beşlisi -> görülen başlangıç zamanları
+        self.yonetim_atlanan = 0
         self.bekleyen = defaultdict(list)    # pencere başlangıcı -> bağlantı kayıtları
         self.kesin = []                      # kesinleşmiş pencere satırları (dict)
         self.akis = defaultdict(lambda: [0, 0.0, -1])   # (dk, a, b) -> [n, bayt, tur]
@@ -197,7 +211,12 @@ class Izleyici:
         self.baslangic = time.time()
 
     def model_yukle(self):
-        if MODEL.exists() and MODEL.stat().st_mtime != self.model_mtime:
+        if not MODEL.exists():
+            if self.model is not None:
+                print("Model kaldırıldı: öğrenme moduna dönüldü", flush=True)
+            self.model, self.model_mtime = None, None
+            return
+        if MODEL.stat().st_mtime != self.model_mtime:
             self.model = joblib.load(MODEL)
             self.model_mtime = MODEL.stat().st_mtime
             print(f"Model yüklendi ({len(self.model['gecmisli'])} cihaz kendi modeliyle)", flush=True)
@@ -241,7 +260,7 @@ class Izleyici:
                     e[1] += _sayi(k.get("orig_bytes")) + _sayi(k.get("resp_bytes"))
             self.son_ts = max(self.son_ts or 0, float(df["ts"].max()))
         # bekleme süresi dolan pencereleri kesinleştir
-        hazir = sorted(w for w in self.bekleyen if w + PENCERE + BEKLEME <= simdi)
+        hazir = sorted(w for w in self.bekleyen if w + PENCERE + self.bekleme <= simdi)
         if hazir:
             kayit = [k for w in hazir for k in self.bekleyen.pop(w)]
             tablo = pencere_ozellikleri(tabloya(kayit), PENCERE)
@@ -252,17 +271,25 @@ class Izleyici:
 
     def tekille(self, kayitlar, simdi):
         """Aynı bağlantı birden çok arayüzde görülürse (ör. istemci→sunucu hem istemcinin
-        hem sunucunun vmenet arayüzünde) bir kez say."""
+        hem sunucunun vmenet arayüzünde) bir kez say: aynı beşli + başlangıç zamanı farkı < 1 sn.
+        Ayrıca Mac ile laboratuvar makineleri arasındaki SSH (port 22) yönetim trafiği
+        dışarıda bırakılır: senaryoları başlatmak içindir, ağın davranışı değildir."""
         tek = []
         for k in kayitlar:
-            anahtar = (k.get("id.orig_h"), k.get("id.orig_p"), k.get("id.resp_h"), k.get("id.resp_p"),
-                       k.get("proto"), str(k.get("ts"))[:13])
-            if anahtar in self.gorulen:
+            if yonetim_mi(k, self.ay):
+                self.yonetim_atlanan += 1
                 continue
-            self.gorulen[anahtar] = simdi
+            besli = (k.get("id.orig_h"), k.get("id.orig_p"), k.get("id.resp_h"), k.get("id.resp_p"),
+                     k.get("proto"))
+            ts = _sayi(k.get("ts"))
+            onceki = self.gorulen.setdefault(besli, [])
+            if any(abs(ts - t) < 1.0 for t in onceki):
+                continue
+            onceki.append(ts)
             tek.append(k)
         if len(self.gorulen) > 50000:
-            self.gorulen = {a: t for a, t in self.gorulen.items() if t > simdi - 900}
+            self.gorulen = {b: [t for t in ts if t > simdi - 900] for b, ts in self.gorulen.items()}
+            self.gorulen = {b: ts for b, ts in self.gorulen.items() if ts}
         return tek
 
     def pencereleri_isle(self, tablo):
@@ -279,6 +306,7 @@ class Izleyici:
                 yuzde = 100 * np.searchsorted(d, ham, side="right") / len(d)
                 for s, y in zip(satirlar, yuzde):
                     s[f"p_{ad}"] = round(float(y), 2)
+            pd.DataFrame(satirlar).to_csv(PUANLAR, mode="a", header=not PUANLAR.exists(), index=False)
         self.kesin += satirlar
 
     def budama(self, simdi):
@@ -328,7 +356,8 @@ class Izleyici:
                     "egitim_pencere": model["egitim_pencere"] if model else 0,
                     "kendi_modeli_olan": model["gecmisli"] if model else [],
                     "yanlis_alarm_egrisi": model["egri"] if model else {},
-                    "bekleme_sn": BEKLEME, "gec_kalan": self.gec_kalan,
+                    "bekleme_sn": self.bekleme, "gec_kalan": self.gec_kalan,
+                    "yonetim_atlanan": self.yonetim_atlanan,
                     "gecikme_medyan_sn": round(float(np.median(gec)), 1) if gec else None,
                     "son_baglanti": self.son_ts,
                     "conn_log_var": any(p.parent.name != "eski" for p in ZEEK_DIZIN.glob("*/conn.log")),

@@ -8,6 +8,8 @@
 #
 # Canlı izleme için zaman aşımları kısaltılmıştır: Zeek bir bağlantıyı ancak kapanınca
 # (veya bu süre boyunca sessiz kalınca) conn.log'a yazar.
+# Pcap::bufsize=1 (MB): macOS'ta yakalama arabelleği varsayılan olarak 32 MB'a kadar büyür
+# ve düşük trafikte paketler Zeek'e ancak arabellek dolunca (1–2 dk gecikmeyle) ulaşır.
 set -euo pipefail
 KOK="$(cd "$(dirname "$0")/.." && pwd)"
 HEDEF="$KOK/data/canli/zeek"
@@ -35,20 +37,20 @@ fi
 ZEEK="$(command -v zeek || echo /opt/homebrew/bin/zeek)"
 SAHIP="$(stat -f %Su "$KOK")"
 mkdir -p "$HEDEF"
-# önceki oturumun kayıtlarını sakla
+# önceki oturumun kayıtlarını sakla (conn.log ve ham paket kaydı kayit.pcap)
 if ls "$HEDEF"/*/conn.log "$HEDEF"/conn.log >/dev/null 2>&1; then
     E="$HEDEF/eski/$(date +%Y%m%d_%H%M%S)"; mkdir -p "$E"
-    for f in "$HEDEF"/conn.log "$HEDEF"/*/conn.log; do
-        [ -f "$f" ] && mv "$f" "$E/$(basename "$(dirname "$f")")_conn.log"
+    for f in "$HEDEF"/conn.log "$HEDEF"/*/conn.log "$HEDEF"/*/kayit.pcap; do
+        [ -f "$f" ] && mv "$f" "$E/$(basename "$(dirname "$f")")_$(basename "$f")"
     done
 fi
 umask 022
 PIDLER=()
 for a in "${ARAYUZLER[@]}"; do
     mkdir -p "$HEDEF/$a"
-    (cd "$HEDEF/$a" && exec "$ZEEK" -C -i "$a" \
+    (cd "$HEDEF/$a" && exec "$ZEEK" -C -i "$a" -w "$HEDEF/$a/kayit.pcap" \
         "tcp_inactivity_timeout=60sec" "udp_inactivity_timeout=20sec" "icmp_inactivity_timeout=20sec" \
-        "LogAscii::use_json=F") &
+        "LogAscii::use_json=F" "Pcap::bufsize=1") &
     PIDLER+=($!)
     echo "Dinleniyor: $a  →  $HEDEF/$a/conn.log"
 done

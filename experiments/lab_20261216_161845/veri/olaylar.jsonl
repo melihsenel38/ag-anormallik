@@ -1,0 +1,8 @@
+{"tur": "Büyük aktarım", "bas": 1797432829.4, "son": 1797432859.6, "cihazlar": ["192.168.128.2"], "hedef": "192.168.128.3", "senaryo": "buyuk_aktarim"}
+{"tur": "Başarısız bağlantı", "bas": 1797433186.6, "son": 1797433226.9, "cihazlar": ["192.168.128.2"], "hedef": "192.168.128.3", "senaryo": "basarisiz"}
+{"tur": "Ani artış", "bas": 1797433638.9, "son": 1797433668.1, "cihazlar": ["192.168.128.2"], "hedef": "192.168.128.3", "senaryo": "ani_artis"}
+{"tur": "Tarama", "bas": 1797434045.1, "son": 1797434077.7, "cihazlar": ["192.168.128.2"], "hedef": "192.168.128.3", "senaryo": "tarama"}
+{"tur": "Tarama", "bas": 1797434493.7, "son": 1797434526.3, "cihazlar": ["192.168.128.2"], "hedef": "192.168.128.3", "senaryo": "tarama"}
+{"tur": "Ani artış", "bas": 1797434857.3, "son": 1797434887.1, "cihazlar": ["192.168.128.2"], "hedef": "192.168.128.3", "senaryo": "ani_artis"}
+{"tur": "Büyük aktarım", "bas": 1797435157.1, "son": 1797435187.2, "cihazlar": ["192.168.128.2"], "hedef": "192.168.128.3", "senaryo": "buyuk_aktarim"}
+{"tur": "Başarısız bağlantı", "bas": 1797435477.2, "son": 1797435517.5, "cihazlar": ["192.168.128.2"], "hedef": "192.168.128.3", "senaryo": "basarisiz"}

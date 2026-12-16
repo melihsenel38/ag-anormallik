@@ -1,0 +1,8 @@
+Eğitildi: 369 eğitim + 164 doğrulama penceresi (1.51 saat). Kendi modeli olan cihazlar (3): 192.168.128.1, 192.168.128.2, 192.168.128.3
+Yüzde 99 eşiğinde beklenen yanlış alarm/saat: {'sabit_esik': 4.36, 'ortak_if': 4.36, 'cihaz_bazli_if': 4.36}
+/Users/melih/Documents/ag-anormallik/.venv/lib/python3.12/site-packages/sklearn/ensemble/_iforest.py:343: UserWarning: max_samples (256) is greater than the total number of samples (125). max_samples will be set to n_samples for estimation.
+  warn(
+/Users/melih/Documents/ag-anormallik/.venv/lib/python3.12/site-packages/sklearn/ensemble/_iforest.py:343: UserWarning: max_samples (256) is greater than the total number of samples (126). max_samples will be set to n_samples for estimation.
+  warn(
+/Users/melih/Documents/ag-anormallik/.venv/lib/python3.12/site-packages/sklearn/ensemble/_iforest.py:343: UserWarning: max_samples (256) is greater than the total number of samples (107). max_samples will be set to n_samples for estimation.
+  warn(

@@ -1,0 +1,25 @@
+{
+  "aciklama": "Laboratuvar ağı ayarları. ic_aglar: iç ağ sayılan adres aralıkları; cihazlar: IP -> görünen ad ve rol.",
+  "ic_aglar": [
+    "192.168.128.0/24",
+    "192.168.64.0/24"
+  ],
+  "min_pencere": 60,
+  "cihazlar": {
+    "192.168.128.1": {
+      "ad": "Mac (gözlemci)",
+      "rol": "Gözlemci ve yönetim (UTM ağ geçidi)"
+    },
+    "192.168.128.3": {
+      "ad": "lab-sunucu",
+      "rol": "Sunucu: web (8080) + iperf3 (5201)"
+    },
+    "192.168.128.2": {
+      "ad": "lab-istemci",
+      "rol": "İstemci: normal kullanıcı trafiği"
+    }
+  },
+  "kopru": "bridge100",
+  "bekleme_sn": 120,
+  "bekleme_aciklama": "Ölçülen conn.log gecikmesi (Pcap::bufsize=1): medyan 6–21 sn, p95 ≤ 51 sn; pay bunun üstünde seçildi."
+}

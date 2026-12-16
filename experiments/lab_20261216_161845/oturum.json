@@ -1,0 +1,32 @@
+{
+ "argumanlar": {
+  "ogrenme_dk": 90,
+  "tur": 2,
+  "tohum": 2026,
+  "ara_min": 270,
+  "ara_max": 420,
+  "son_bekleme": 360
+ },
+ "zaman": {
+  "ogrenme_bas": 1797427127.6202722,
+  "egitim": 1797432529.413837,
+  "test_bas": 1797432559.436596,
+  "test_son": 1797435877.4496121
+ },
+ "surumler": {
+  "python": "3.12.15",
+  "platform": "macOS-15.7.9-arm64-arm-64bit",
+  "sklearn": "1.9.1",
+  "pandas": "3.0.6",
+  "numpy": "2.5.3",
+  "zeek": "zeek version 9.0.2"
+ },
+ "esikler": [
+  99.5,
+  99.0,
+  98.0
+ ],
+ "olay_eslestirme": "kaynak cihazın [bas-30 sn, son+30 sn] ile kesişen pencereleri",
+ "bekleme_sn": 120,
+ "min_pencere": 60
+}

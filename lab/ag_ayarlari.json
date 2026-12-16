@@ -19,5 +19,7 @@
       "rol": "İstemci: normal kullanıcı trafiği"
     }
   },
-  "kopru": "bridge100"
+  "kopru": "bridge100",
+  "bekleme_sn": 120,
+  "bekleme_aciklama": "Ölçülen conn.log gecikmesi (Pcap::bufsize=1): medyan 6–21 sn, p95 ≤ 51 sn; pay bunun üstünde seçildi."
 }

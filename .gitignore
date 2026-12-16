@@ -16,3 +16,7 @@ lab/imajlar/
 lab/anahtar/
 lab/seed/
 lab/olaylar.jsonl
+experiments/lab_*/veri/*.pcap
+experiments/lab_*/ekran/
+experiments/lab_*/pencere
+experiments/lab_*/onceki/

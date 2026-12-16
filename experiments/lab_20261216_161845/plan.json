@@ -1,0 +1,42 @@
+[
+ {
+  "tur": 1,
+  "senaryo": "buyuk_aktarim",
+  "sonraki_ara_sn": 327
+ },
+ {
+  "tur": 1,
+  "senaryo": "basarisiz",
+  "sonraki_ara_sn": 412
+ },
+ {
+  "tur": 1,
+  "senaryo": "ani_artis",
+  "sonraki_ara_sn": 377
+ },
+ {
+  "tur": 1,
+  "senaryo": "tarama",
+  "sonraki_ara_sn": 416
+ },
+ {
+  "tur": 2,
+  "senaryo": "tarama",
+  "sonraki_ara_sn": 331
+ },
+ {
+  "tur": 2,
+  "senaryo": "ani_artis",
+  "sonraki_ara_sn": 270
+ },
+ {
+  "tur": 2,
+  "senaryo": "buyuk_aktarim",
+  "sonraki_ara_sn": 290
+ },
+ {
+  "tur": 2,
+  "senaryo": "basarisiz",
+  "sonraki_ara_sn": 298
+ }
+]

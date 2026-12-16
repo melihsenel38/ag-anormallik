@@ -48,6 +48,8 @@ a["kopru"] = "$KOPRU"
 p.write_text(json.dumps(a, ensure_ascii=False, indent=2) + "\n")
 print("Güncellendi:", p)
 PY
+# sunucunun arka plan davranışı için adresler
+ssh "${SSHOPT[@]}" "alpine@$SUNUCU" "doas sh -c 'echo $ISTEMCI > /etc/lab_istemci; echo $MAC_IP > /etc/lab_mac; pkill -f \"[s]unucu_arka_plan\"; [ -x /usr/local/bin/sunucu_arka_plan.sh ] && setsid /usr/local/bin/sunucu_arka_plan.sh </dev/null >/dev/null 2>&1 &'" || true
 # istemcinin hedefini güncelle ve normal trafiği yeniden başlat
 ssh "${SSHOPT[@]}" "alpine@$ISTEMCI" "doas sh -c 'echo $SUNUCU > /etc/lab_sunucu; pkill -f \"[n]ormal_trafik\"; /etc/local.d/trafik.start'"
 echo "Normal trafik $ISTEMCI → $SUNUCU yeniden başlatıldı"

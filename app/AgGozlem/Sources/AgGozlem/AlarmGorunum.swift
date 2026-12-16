@@ -22,7 +22,11 @@ struct AlarmAkisi: View {
             Divider()
             if liste.isEmpty {
                 ContentUnavailableView("Henüz alarm yok", systemImage: "checkmark.shield",
-                                       description: Text("Oynat düğmesine basın veya zaman çizelgesinde ileri gidin."))
+                                       description: Text(durum.canli
+                                           ? (durum.veri.meta.canli?.model == true
+                                              ? "Eşiği aşan bir sapma olursa burada görünecek."
+                                              : "Öğrenme modunda alarm üretilmez; model eğitilince izleme başlar.")
+                                           : "Oynat düğmesine basın veya zaman çizelgesinde ileri gidin."))
             } else {
                 List(liste, selection: Binding(get: { durum.seciliAlarm }, set: { a in
                     durum.seciliAlarm = a
@@ -41,6 +45,11 @@ struct AlarmSatiri: View {
     let alarm: Alarm
 
     var body: some View {
+        // Canlı modda veri yenilenince eski numaralar geçersiz kalabilir.
+        if durum.veri.cihazlar.indices.contains(alarm.cihaz) { guvenliGovde }
+    }
+
+    @ViewBuilder private var guvenliGovde: some View {
         let cihaz = durum.veri.cihazlar[alarm.cihaz]
         let devamEdiyor = Double(alarm.son) > durum.zaman
         VStack(alignment: .leading, spacing: 3) {
@@ -121,6 +130,11 @@ struct CihazBasligi: View {
     let c: Int
 
     var body: some View {
+        // Canlı modda veri yenilenince eski numaralar geçersiz kalabilir.
+        if durum.veri.cihazlar.indices.contains(c) { guvenliGovde }
+    }
+
+    @ViewBuilder private var guvenliGovde: some View {
         let cihaz = durum.veri.cihazlar[c]
         let (d, p) = durum.cihazDurumu(c)
         let kendiModeli = durum.yontem != .cihaz || cihaz.gecmis
@@ -155,6 +169,11 @@ struct PuanGrafigi: View {
     }
 
     var body: some View {
+        // Canlı modda veri yenilenince eski numaralar geçersiz kalabilir.
+        if durum.cihazPencereleri.indices.contains(c) { guvenliGovde }
+    }
+
+    @ViewBuilder private var guvenliGovde: some View {
         let pencereler = durum.cihazPencereleri[c]
         let tt = durum.veri.pencereler.t
         let yontemler = durum.tumYontemleriKarsilastir ? Yontem.allCases : [durum.yontem]
@@ -192,7 +211,7 @@ struct PuanGrafigi: View {
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 3]))
                     .annotation(position: .top, alignment: .leading) {
                         if !durum.tumYontemleriKarsilastir {
-                            Text("alarm eşiği (\(Bicim.yuzde(durum.butce, 1)) bütçe)")
+                            Text("alarm eşiği (%\(Bicim.sayi(durum.esikDegeri, 2)))")
                                 .font(.caption2).foregroundStyle(.secondary)
                         }
                     }
@@ -215,7 +234,7 @@ struct PuanGrafigi: View {
         }
         .chartYAxisLabel("Normal güne göre olağan dışılık")
         .chartXAxis {
-            AxisMarks(values: .stride(by: .hour)) { v in
+            AxisMarks(values: durum.canli ? .stride(by: .minute, count: 15) : .stride(by: .hour)) { v in
                 AxisGridLine()
                 AxisValueLabel {
                     if let d = v.as(Date.self) {
@@ -256,6 +275,11 @@ struct SapmaPaneli: View {
     let c: Int
 
     var body: some View {
+        // Canlı modda veri yenilenince eski numaralar geçersiz kalabilir.
+        if durum.veri.cihazlar.indices.contains(c) { guvenliGovde }
+    }
+
+    @ViewBuilder private var guvenliGovde: some View {
         let odak: Int? = {
             if let a = durum.seciliAlarm, a.cihaz == c { return a.tepePencere }
             return durum.guncelPencere(cihaz: c, t: durum.zaman)

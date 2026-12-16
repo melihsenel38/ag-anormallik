@@ -27,6 +27,25 @@ private func konum(_ ad: String, _ i: Int, _ n: Int) -> CGPoint {
     return CGPoint(x: merkez.x + 0.20 * cos(aci), y: merkez.y - 0.33 * sin(aci))
 }
 
+/// CICIDS2017 dışındaki ağlar (canlı laboratuvar) için genel yerleşim:
+/// iç ağ cihazları bir çember üzerinde, dış ağ ve yayın düğümleri sağda bir sütunda.
+private let genelMerkez = CGPoint(x: 0.38, y: 0.5)
+
+private func cicidsMi(_ d: [Dugum]) -> Bool { d.contains { $0.ad == "192.168.10.3" } }
+
+private func genelKonum(_ dugumler: [Dugum], _ i: Int) -> CGPoint {
+    let dis = dugumler.indices.filter { !dugumler[$0].ic }
+    if let k = dis.firstIndex(of: i) {
+        let n = dis.count
+        return CGPoint(x: 0.88, y: n == 1 ? 0.5 : 0.22 + 0.56 * Double(k) / Double(n - 1))
+    }
+    let ic = dugumler.indices.filter { dugumler[$0].ic }
+    let k = ic.firstIndex(of: i) ?? 0, n = max(ic.count, 1)
+    if n == 1 { return genelMerkez }
+    let aci = 2 * Double.pi * Double(k) / Double(n) + Double.pi / 2
+    return CGPoint(x: genelMerkez.x + 0.2 * cos(aci), y: genelMerkez.y - 0.3 * sin(aci))
+}
+
 struct AgHaritasi: View {
     @Bindable var durum: Durum
 
@@ -36,15 +55,16 @@ struct AgHaritasi: View {
         let etkinlik = dugumEtkinligi(kenarlar, n: dugumler.count)
         let durumlar = dugumler.indices.map { durum.dugumDurumu($0) }
         let seciliDugum = durum.seciliCihaz.map { durum.veri.cihazlar[$0].dugum }
+        let cicids = cicidsMi(dugumler)
 
         GeometryReader { geo in
             let alan = geo.size
             let nokta: (Int) -> CGPoint = { i in
-                let p = konum(dugumler[i].ad, i, dugumler.count)
+                let p = cicids ? konum(dugumler[i].ad, i, dugumler.count) : genelKonum(dugumler, i)
                 return CGPoint(x: 40 + p.x * (alan.width - 80), y: 30 + p.y * (alan.height - 70))
             }
             ZStack {
-                BolgeArkaplani(alan: alan)
+                if cicids { BolgeArkaplani(alan: alan) } else { GenelBolge(alan: alan) }
 
                 TimelineView(.animation(minimumInterval: 1 / 30, paused: !durum.oynuyor)) { zc in
                     let faz = zc.date.timeIntervalSinceReferenceDate
@@ -97,6 +117,29 @@ struct AgHaritasi: View {
     }
 }
 
+private struct GenelBolge: View {
+    let alan: CGSize
+
+    var body: some View {
+        let m = CGPoint(x: 40 + genelMerkez.x * (alan.width - 80), y: 30 + genelMerkez.y * (alan.height - 70))
+        let w = 2 * (0.2 * (alan.width - 80) + 60)
+        let h = 2 * (0.3 * (alan.height - 70) + 46)
+        ZStack {
+            Ellipse()
+                .fill(Color.accentColor.opacity(0.045))
+                .overlay(Ellipse().stroke(Color.accentColor.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
+                .frame(width: w, height: h)
+                .position(m)
+            Text("İÇ AĞ · LABORATUVAR")
+                .font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+                .position(x: m.x, y: min(m.y + h / 2 + 10, alan.height - 8))
+            Text("DIŞ / YAYIN")
+                .font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+                .position(x: 40 + 0.88 * (alan.width - 80), y: 14)
+        }
+    }
+}
+
 private struct BolgeArkaplani: View {
     let alan: CGSize
 
@@ -136,6 +179,11 @@ struct DugumGorunumu: View {
     let secili: Bool
 
     var body: some View {
+        // Canlı modda veri yenilenince eski numaralar geçersiz kalabilir.
+        if durum.veri.dugumler.indices.contains(d) { guvenliGovde }
+    }
+
+    @ViewBuilder private var guvenliGovde: some View {
         let dugum = durum.veri.dugumler[d]
         let boyut = 18 + 7 * log10(1 + Double(etkinlik))
         let etiket = durum.etiketleriGoster ? durum.dugumEtiketi(d) : nil
@@ -151,7 +199,7 @@ struct DugumGorunumu: View {
                     .font(.system(size: boyut * 0.42, weight: .semibold))
                     .foregroundStyle(.white)
             }
-            Text(durum.kisaAd(dugum.ad))
+            Text(durum.canli && !dugum.rol.isEmpty ? dugum.rol : durum.kisaAd(dugum.ad))
                 .font(.system(size: 10.5, weight: .semibold, design: dugum.ad.first?.isNumber == true ? .monospaced : .default))
                 .padding(.horizontal, 4)
                 .background(.background.opacity(0.75), in: RoundedRectangle(cornerRadius: 3))
@@ -169,13 +217,17 @@ struct DugumGorunumu: View {
 
     private func ikon(_ d: Dugum) -> String {
         switch d.ad {
+        case "Dış ağ": return "globe"
         case "İnternet": return "globe"
         case "Yayın / çoklu yayın": return "dot.radiowaves.left.and.right"
         case "205.174.165.73": return "exclamationmark.triangle"
         case "192.168.10.3": return "server.rack"
         case "192.168.10.50", "192.168.10.51": return "server.rack"
         case "192.168.10.1", "172.16.0.1", "172.16.0.2": return "shield.lefthalf.filled"
-        default: return "desktopcomputer"
+        default:
+            if d.rol.localizedCaseInsensitiveContains("sunucu") { return "server.rack" }
+            if d.rol.localizedCaseInsensitiveContains("mac") { return "laptopcomputer" }
+            return "desktopcomputer"
         }
     }
 

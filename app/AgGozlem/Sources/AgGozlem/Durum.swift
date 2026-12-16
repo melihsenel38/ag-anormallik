@@ -23,16 +23,19 @@ struct Sapma: Identifiable {
 @MainActor
 @Observable
 final class Durum {
-    let veri: Veri
-    let sure: Double                        // saniye
-    let tz: TimeZone
+    private(set) var veri: Veri
+    private(set) var sure: Double           // saniye
+    private(set) var tz: TimeZone
+    private(set) var surum = 0              // her yeniden yüklemede artar (canlı mod)
 
     // Kullanıcı seçimleri
     var zaman: Double = 0
     var oynuyor = false
     var hiz: Double = 60
     var yontem: Yontem = .cihaz
-    var butceNo = 1
+    /// Alarm eşiği: doğrulama yüzdeliği (99 = normal pencerelerin %1'i eşiği aşar).
+    var esikDegeri: Double = 99
+    var canliTakip = true                   // canlı modda zaman hep "şimdi"de kalsın
     var etiketleriGoster = true
     var seciliCihaz: Int?
     var seciliAlarm: Alarm?
@@ -40,9 +43,9 @@ final class Durum {
     var tumYontemleriKarsilastir = false
 
     // Dizinler
-    @ObservationIgnored let cihazPencereleri: [[Int]]
-    @ObservationIgnored let dugumCihazlari: [[Int]]
-    @ObservationIgnored let dakikaBasi: [Int]           // her dakikanın akislar içindeki ilk satırı
+    @ObservationIgnored private(set) var cihazPencereleri: [[Int]] = []
+    @ObservationIgnored private(set) var dugumCihazlari: [[Int]] = []
+    @ObservationIgnored private(set) var dakikaBasi: [Int] = []      // her dakikanın akislar içindeki ilk satırı
     @ObservationIgnored private var alarmOnbellek: [String: [Alarm]] = [:]
     @ObservationIgnored private var gorev: Task<Void, Never>?
 
@@ -50,7 +53,34 @@ final class Durum {
         self.veri = veri
         self.sure = Double(veri.meta.bitis - veri.meta.baslangic)
         self.tz = TimeZone(secondsFromGMT: veri.meta.utc_fark_sn) ?? .gmt
+        dizinle()
+        if canli {
+            zaman = sure
+        } else {
+            // Açılışta ilgi çekici bir ana git: ilk saldırı olayının biraz öncesi
+            zaman = Double(max((veri.olaylar.map(\.bas).min() ?? 0) - 120, 0))
+        }
+    }
 
+    var canli: Bool { veri.meta.kaynak == "canli" }
+
+    /// Canlı modda yeni veri geldiğinde: seçimler (IP'ye göre) korunur.
+    func yenile(_ yeni: Veri) {
+        let seciliIP = seciliCihaz.map { veri.cihazlar[$0].ip }
+        let eskiBaslangic = veri.meta.baslangic
+        veri = yeni
+        sure = Double(yeni.meta.bitis - yeni.meta.baslangic)
+        tz = TimeZone(secondsFromGMT: yeni.meta.utc_fark_sn) ?? .gmt
+        dizinle()
+        alarmOnbellek = [:]
+        surum += 1
+        seciliCihaz = seciliIP.flatMap { ip in yeni.cihazlar.firstIndex { $0.ip == ip } }
+        if let a = seciliAlarm, !yeni.cihazlar.indices.contains(a.cihaz) { seciliAlarm = nil }
+        seciliAlarm = nil
+        if canliTakip { zaman = sure } else { git(zaman - Double(yeni.meta.baslangic - eskiBaslangic)) }
+    }
+
+    private func dizinle() {
         var cp = Array(repeating: [Int](), count: veri.cihazlar.count)
         for (i, c) in veri.pencereler.cihaz.enumerated() { cp[c].append(i) }
         cihazPencereleri = cp
@@ -64,16 +94,27 @@ final class Durum {
         for (i, a) in veri.akislar.enumerated().reversed() { db[a[0]] = i }
         for d in stride(from: sonDk - 1, through: 0, by: -1) where db[d] > db[d + 1] { db[d] = db[d + 1] }
         dakikaBasi = db
-
-        // Açılışta ilgi çekici bir ana git: ilk saldırı olayının biraz öncesi
-        zaman = Double(max((veri.olaylar.map(\.bas).min() ?? 0) - 120, 0))
     }
 
     // MARK: Zaman
 
-    var esik: Double { veri.meta.esikler[yontem.rawValue]?[butceNo] ?? 99 }
-    func esik(_ y: Yontem) -> Double { veri.meta.esikler[y.rawValue]?[butceNo] ?? 99 }
-    var butce: Double { veri.meta.butceler[butceNo] }
+    var esik: Double { esikDegeri }
+    func esik(_ y: Yontem) -> Double { esikDegeri }
+    /// Eşiğe karşılık gelen yanlış alarm bütçesi (normal pencerelerin aşan oranı)
+    var butce: Double { 1 - esikDegeri / 100 }
+
+    /// Canlı modda: bu eşikte normal trafikte beklenen yanlış alarm/saat (öğrenme verisinin
+    /// doğrulama bölümünden, doğrusal ara değerleme).
+    func beklenenYanlisAlarm(_ y: Yontem) -> Double? {
+        guard let e = veri.meta.canli?.yanlis_alarm_egrisi[y.rawValue], e.count >= 2 else { return nil }
+        let p = esikDegeri
+        if p <= e[0][0] { return e[0][1] }
+        for i in 1..<e.count where p <= e[i][0] {
+            let k = (p - e[i - 1][0]) / (e[i][0] - e[i - 1][0])
+            return e[i - 1][1] + k * (e[i][1] - e[i - 1][1])
+        }
+        return e.last![1]
+    }
 
     func tarih(_ t: Double) -> Date { Date(timeIntervalSince1970: Double(veri.meta.baslangic) + t) }
 
@@ -113,7 +154,14 @@ final class Durum {
 
     func puanlar(_ y: Yontem) -> [Double] { veri.pencereler.puan[y.rawValue] ?? [] }
 
-    /// Cihazın t anındaki (son 60 sn) en yüksek puanlı penceresi.
+    /// "Şu an" sayılan geriye bakış: kayıtta 60 sn; canlıda pencereler bekleme payından
+    /// sonra kesinleştiği için o pay kadar uzun.
+    var bakisSuresi: Double {
+        guard let c = veri.meta.canli else { return 60 }
+        return Double(c.bekleme_sn + veri.meta.pencere_sn) + 60
+    }
+
+    /// Cihazın t anındaki (son bakisSuresi sn) en yüksek puanlı penceresi.
     func guncelPencere(cihaz: Int, t: Double, yontem y: Yontem? = nil) -> Int? {
         let liste = cihazPencereleri[cihaz]
         let tt = veri.pencereler.t
@@ -122,7 +170,7 @@ final class Durum {
         let p = puanlar(y ?? yontem)
         var en: Int?
         var i = lo - 1
-        while i >= 0, Double(tt[liste[i]]) > t - 60 {
+        while i >= 0, Double(tt[liste[i]]) > t - bakisSuresi {
             if en == nil || p[liste[i]] > p[en!] { en = liste[i] }
             i -= 1
         }
@@ -188,7 +236,7 @@ final class Durum {
     // MARK: Alarmlar
 
     var alarmlar: [Alarm] {
-        let anahtar = "\(yontem.rawValue)-\(butceNo)"
+        let anahtar = "\(yontem.rawValue)-\(esikDegeri)-\(surum)"
         if let a = alarmOnbellek[anahtar] { return a }
         let p = puanlar(yontem), tt = veri.pencereler.t, et = veri.pencereler.etiket
         let e = esik

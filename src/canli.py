@@ -36,7 +36,7 @@ from zeek_conn import SAYISAL  # noqa: E402
 
 KOK = Path(__file__).resolve().parent.parent
 CANLI = Path(os.environ.get("AGGOZLEM_CANLI", KOK / "data/canli"))   # test için değiştirilebilir
-CONN = CANLI / "zeek/conn.log"
+ZEEK_DIZIN = CANLI / "zeek"           # her dinlenen arayüz için bir alt klasör: zeek/<arayüz>/conn.log
 OGRENME = CANLI / "ogrenme.csv"
 MODEL = CANLI / "model.joblib"
 CIKTI = CANLI / "veri.json"
@@ -183,7 +183,8 @@ def _profil(df):
 class Izleyici:
     def __init__(self):
         self.ay = ayarlar()
-        self.conn = ConnIzleyici(CONN)
+        self.izleyiciler = {}                # conn.log yolu -> ConnIzleyici
+        self.gorulen = {}                    # yinelenen bağlantı anahtarı -> ts (iki arayüzde görülenler)
         self.bekleyen = defaultdict(list)    # pencere başlangıcı -> bağlantı kayıtları
         self.kesin = []                      # kesinleşmiş pencere satırları (dict)
         self.akis = defaultdict(lambda: [0, 0.0, -1])   # (dk, a, b) -> [n, bayt, tur]
@@ -214,7 +215,13 @@ class Izleyici:
 
     def adim(self):
         simdi = time.time()
-        kayitlar = self.conn.oku()
+        kayitlar = []
+        for yol in sorted(ZEEK_DIZIN.glob("*/conn.log")):
+            if yol.parent.name == "eski":
+                continue
+            iz = self.izleyiciler.setdefault(yol, ConnIzleyici(yol))
+            kayitlar += iz.oku()
+        kayitlar = self.tekille(kayitlar, simdi)
         if kayitlar:
             df = tabloya(kayitlar)
             df = df[df["ts"].notna()]
@@ -242,6 +249,21 @@ class Izleyici:
             self.son_kesin = max(hazir)
             self.pencereleri_isle(tablo)
         self.budama(simdi)
+
+    def tekille(self, kayitlar, simdi):
+        """Aynı bağlantı birden çok arayüzde görülürse (ör. istemci→sunucu hem istemcinin
+        hem sunucunun vmenet arayüzünde) bir kez say."""
+        tek = []
+        for k in kayitlar:
+            anahtar = (k.get("id.orig_h"), k.get("id.orig_p"), k.get("id.resp_h"), k.get("id.resp_p"),
+                       k.get("proto"), str(k.get("ts"))[:13])
+            if anahtar in self.gorulen:
+                continue
+            self.gorulen[anahtar] = simdi
+            tek.append(k)
+        if len(self.gorulen) > 50000:
+            self.gorulen = {a: t for a, t in self.gorulen.items() if t > simdi - 900}
+        return tek
 
     def pencereleri_isle(self, tablo):
         if tablo.empty:
@@ -308,10 +330,12 @@ class Izleyici:
                     "yanlis_alarm_egrisi": model["egri"] if model else {},
                     "bekleme_sn": BEKLEME, "gec_kalan": self.gec_kalan,
                     "gecikme_medyan_sn": round(float(np.median(gec)), 1) if gec else None,
-                    "son_baglanti": self.son_ts, "conn_log_var": CONN.exists(),
+                    "son_baglanti": self.son_ts,
+                    "conn_log_var": any(p.parent.name != "eski" for p in ZEEK_DIZIN.glob("*/conn.log")),
+                    "arayuzler": sorted(str(p.parent.name) for p in self.izleyiciler),
                 },
             },
-            "cihazlar": [{"ip": ip, "rol": ad(ip).get("rol", ""), "ad": ad(ip).get("ad", ""),
+            "cihazlar": [{"ip": ip, "rol": ad(ip).get("rol", ""), "ad": ad(ip).get("ad") or None,
                           "ic": ic_mi(ip, ay), "gecmis": bool(model and ip in model["gecmisli"]),
                           "dugum": dno.get(dugum_adi(ip, ay) or "", -1)} for ip in ipler],
             "dugumler": [{"ad": d, "rol": ad(d).get("ad") or ad(d).get("rol", ""), "ic": ic_mi(d, ay)}
@@ -338,7 +362,7 @@ class Izleyici:
 def izle():
     CANLI.mkdir(parents=True, exist_ok=True)
     iz = Izleyici()
-    print(f"İzleniyor: {CONN}\nVeri dosyası: {CIKTI}", flush=True)
+    print(f"İzleniyor: {ZEEK_DIZIN}/*/conn.log\nVeri dosyası: {CIKTI}", flush=True)
     son_yaz = 0.0
     while True:
         iz.model_yukle()

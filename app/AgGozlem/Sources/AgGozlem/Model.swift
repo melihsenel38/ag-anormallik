@@ -25,10 +25,30 @@ struct Meta: Decodable {
     let butceler: [Double]
     let esikler: [String: [Double]]
     let turler: [String]
+    var kaynak: String? = nil          // "canli" ise canlı laboratuvar verisi
+    var canli: CanliMeta? = nil
+}
+
+/// Canlı toplayıcının (src/canli.py) durumu.
+struct CanliMeta: Decodable {
+    let model: Bool
+    let ogrenme_pencere: Int
+    let egitim_pencere: Int
+    let kendi_modeli_olan: [String]
+    let yanlis_alarm_egrisi: [String: [[Double]]]
+    let bekleme_sn: Int
+    let gec_kalan: Int
+    let gecikme_medyan_sn: Double?
+    let son_baglanti: Double?
+    let conn_log_var: Bool
 }
 
 struct Cihaz: Decodable, Hashable {
+    private enum CodingKeys: String, CodingKey { case ip, ad_ = "ad", rol, ic, gecmis, dugum }
     let ip: String
+    private var ad_: String? = nil
+    /// Ayarlardaki görünen ad (canlı mod); boşsa nil.
+    var ad: String? { (ad_?.isEmpty ?? true) ? nil : ad_ }
     let rol: String
     let ic: Bool
     let gecmis: Bool

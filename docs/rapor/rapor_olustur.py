@@ -5,6 +5,8 @@ Sayılar experiments/ altındaki sonuç dosyalarından okunur.
 """
 import glob
 import json
+import re
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -22,7 +24,10 @@ from reportlab.platypus import (Image, KeepTogether, PageBreak, Paragraph,
                                 SimpleDocTemplate, Spacer, Table, TableStyle)
 
 KOK = Path(__file__).resolve().parents[2]
-CIKTI = Path(__file__).with_name("ilerleme_raporu.pdf")
+# --birlesik: Yöntem, Sorunlar, Bulgular, Tartışma ve Sınırlılıklar ayrı bölüm değil,
+# "3. Rapor Döneminde Yapılan Çalışmalar" bölümünün alt başlıkları olur.
+BIRLESIK = "--birlesik" in sys.argv
+CIKTI = Path(__file__).with_name("ilerleme_raporu_birlesik.pdf" if BIRLESIK else "ilerleme_raporu.pdf")
 GORSEL = Path(__file__).with_name("gorseller")
 GORSEL.mkdir(exist_ok=True)
 
@@ -46,6 +51,8 @@ TBASLIK = ParagraphStyle("TB", parent=N0, fontSize=10.5, leading=13.5, spaceBefo
                          spaceAfter=4, keepWithNext=1)
 H1 = ParagraphStyle("H1", fontName="TNR-B", fontSize=12.5, leading=16, spaceBefore=16,
                     spaceAfter=8, keepWithNext=1)
+H3 = ParagraphStyle("H3", fontName="TNR-BI", fontSize=11.5, leading=15, spaceBefore=8,
+                    spaceAfter=3, keepWithNext=1)
 H2 = ParagraphStyle("H2", fontName="TNR-B", fontSize=11.5, leading=15, spaceBefore=10,
                     spaceAfter=4, keepWithNext=1)
 MAD = ParagraphStyle("M", parent=N0, leftIndent=0.9 * cm, bulletIndent=0.3 * cm, spaceAfter=3, bulletFontName="TNR", bulletFontSize=11.5)
@@ -62,16 +69,53 @@ _tablo_no = [0]
 _sekil_no = [0]
 
 
+# Metin içi atıf → kaynakça girdisi (tıklanabilir iç bağlantı)
+ATIFLAR = [("engelen", r"Engelen[^()<]{0,30}?(?:\(2021\)|2021)"),
+           ("lakhina", r"Lakhina[^()<]{0,30}?(?:\(2004\)|2004)"),
+           ("liu", r"Liu vd\.,? (?:\(2008\)|2008)"),
+           ("meidan", r"Meidan vd\.,? (?:\(2018\)|2018)"),
+           ("mirsky", r"Mirsky vd\.,? (?:\(2018\)|2018)"),
+           ("pedregosa", r"Pedregosa vd\.,? (?:\(2011\)|2011)"),
+           ("sharafaldin", r"Sharafaldin vd\.,? (?:\(2018\)|2018)"),
+           ("sommer", r"Sommer ve Paxson,? (?:\(2010\)|2010)"),
+           ("zeek", r"Zeek Project, t\.y\.")]
+
+
+def atiflari_bagla(t):
+    for anahtar, desen in ATIFLAR:
+        t = re.sub(desen, lambda m: f'<a href="#kay_{anahtar}" color="#1f3f73">{m.group(0)}</a>', t)
+    return t
+
+
+def birlesik_basliklar():
+    return {
+        "6. BULGULAR": ("3.10. Deneysel Bulgular", H2),
+        "7. TARTIŞMA": ("3.11. Tartışma", H2),
+        "8. SINIRLILIKLAR": ("3.12. Sınırlılıklar", H2),
+    }
+
+
+def bulunma(n):
+    """Türkçe bulunma eki: Tablo 6'da, Tablo 7'de, Şekil 3'te."""
+    return {0: "'da", 1: "'de", 2: "'de", 3: "'te", 4: "'te", 5: "'te", 6: "'da", 7: "'de",
+            8: "'de", 9: "'da"}[n % 10] if n % 10 or n == 0 else "'da"
+
+
 def p(t, s=N):
+    if BIRLESIK:
+        t, s = birlesik_basliklar().get(t, (t, s))
+        t = t.replace("(Bölüm 6)", "(Bölüm 3.8)")
+    if s.name != "KAY":
+        t = atiflari_bagla(t)
     return Paragraph(t, s)
 
 
 def maddeler(liste, isaret="–"):
-    return [Paragraph(m, MAD, bulletText=isaret) for m in liste]
+    return [Paragraph(atiflari_bagla(m), MAD, bulletText=isaret) for m in liste]
 
 
 def sirali(liste):
-    return [Paragraph(m, MAD, bulletText=f"{chr(97 + i)})") for i, m in enumerate(liste)]
+    return [Paragraph(atiflari_bagla(m), MAD, bulletText=f"{chr(97 + i)})") for i, m in enumerate(liste)]
 
 
 def tablo(baslik, veri, genislik):
@@ -336,7 +380,7 @@ def roma(n):
 
 class RaporBelgesi(SimpleDocTemplate):
     """İçindekiler girdilerini ve PDF yer imlerini başlıklardan üretir."""
-    SEVIYE = {"H1": 0, "OZ": 0, "KK": 0, "SK": 0, "H2": 1}
+    SEVIYE = {"H1": 0, "OZ": 0, "KK": 0, "H2": 1, "H3": 2}
 
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
@@ -399,64 +443,11 @@ icindekiler.levelStyles = [
                    firstLineIndent=0, spaceBefore=5),
     ParagraphStyle("IC1", fontName="TNR", fontSize=11, leading=14.5, leftIndent=0.8 * cm,
                    firstLineIndent=0, spaceBefore=1),
+    ParagraphStyle("IC2", fontName="TNR-I", fontSize=10.5, leading=13.5, leftIndent=1.6 * cm,
+                   firstLineIndent=0, spaceBefore=0),
 ]
 s += [p("İÇİNDEKİLER", ParagraphStyle("IC", parent=H1, alignment=TA_CENTER, spaceAfter=14)),
       icindekiler, PageBreak()]
-
-# ---------- Simgeler ve kısaltmalar ----------
-SIMGELER = [
-    ("%", "Yüzde"),
-    ("~", "Yaklaşık"),
-    ("×", "Eşleştirme (ör. cihaz × pencere: her cihaz ve zaman penceresi çifti)"),
-    ("→", "Dönüşüm veya sonuç"),
-    ("GB", "Gigabayt"),
-    ("MB", "Megabayt"),
-    ("s", "Saniye"),
-]
-KISALTMALAR = [
-    ("C&amp;C", "Command and Control (Komuta ve Kontrol)"),
-    ("CICIDS2017", "Canadian Institute for Cybersecurity Intrusion Detection Dataset 2017 "
-                   "(Kanada Siber Güvenlik Enstitüsü Saldırı Tespit Veri Seti)"),
-    ("DDoS", "Distributed Denial of Service (Dağıtık Hizmet Engelleme)"),
-    ("IF", "Isolation Forest (Yalıtım Ormanı)"),
-    ("IP", "Internet Protocol (İnternet Protokolü)"),
-    ("MD5", "Message-Digest Algorithm 5 (Mesaj Özeti Algoritması 5)"),
-    ("mDNS", "Multicast Domain Name System (Çok Noktaya Yayın Alan Adı Sistemi)"),
-    ("PCAP", "Packet Capture (Paket Yakalama dosya biçimi)"),
-    ("RAM", "Random Access Memory (Rastgele Erişimli Bellek)"),
-    ("ROC-AUC", "Receiver Operating Characteristic – Area Under the Curve "
-                "(ROC Eğrisi Altında Kalan Alan)"),
-    ("S0", "Zeek bağlantı durumu: bağlantı isteği görülmüş, yanıt görülmemiş"),
-    ("TCP", "Transmission Control Protocol (İletim Kontrol Protokolü)"),
-    ("UDP", "User Datagram Protocol (Kullanıcı Veri Birimi Protokolü)"),
-    ("UTC", "Coordinated Universal Time (Eşgüdümlü Evrensel Zaman)"),
-    ("ÖÖ / ÖS", "Öğleden önce / Öğleden sonra"),
-    ("ör.", "Örneğin"),
-    ("t.y.", "Tarih yok"),
-    ("vb.", "Ve benzeri"),
-    ("vd.", "Ve diğerleri"),
-]
-LISTE = ParagraphStyle("L", parent=N0, fontSize=11.5, leading=15, alignment=TA_LEFT, spaceAfter=0)
-LISTE_B = ParagraphStyle("LB", parent=LISTE, fontName="TNR-B")
-
-
-def liste_tablosu(satirlar):
-    t = Table([[p(a, LISTE_B), p(":", LISTE), p(b, LISTE)] for a, b in satirlar],
-              colWidths=[2.8 * cm, 0.4 * cm, 12.8 * cm], hAlign="LEFT")
-    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
-                           ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                           ("TOPPADDING", (0, 0), (-1, -1), 2.5),
-                           ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5)]))
-    return t
-
-
-s += [p("SİMGELER VE KISALTMALAR", ParagraphStyle("SK", parent=H1, alignment=TA_CENTER,
-                                                  spaceAfter=12)),
-      p("Simgeler", ParagraphStyle("SKA", parent=H2, spaceBefore=4, spaceAfter=6)),
-      liste_tablosu(SIMGELER),
-      p("Kısaltmalar", ParagraphStyle("SKA2", parent=H2, spaceBefore=14, spaceAfter=6)),
-      liste_tablosu(KISALTMALAR),
-      PageBreak()]
 
 # ---------- Projenin konusu ve kapsamı ----------
 ALT = ParagraphStyle("ALT", parent=H2, fontName="TNR-BI", spaceBefore=8)
@@ -538,15 +529,70 @@ s += [p("1. GİRİŞ", H1),
         "yakalayabilmekle birlikte, cihazların olağan davranışından sapmaları tek başına ortaya "
         "koymakta yetersiz kalabilir. Anormallik tespiti bu boşluğu doldurmayı amaçlar; ancak "
         "farklı kullanım alışkanlıklarına sahip cihazların tek bir ortak ölçütle "
-        "değerlendirilmesi yanlış alarmları artırabilir. Bu çalışma, cihaza özgü normal davranış "
+        "değerlendirilmesi yanlış alarmları artırabilir. Pratikte yanlış alarmların yüksek "
+        "maliyeti, anormallik tespitinin yaygınlaşmasının önündeki başlıca engellerden biri olarak "
+        "gösterilmektedir (Sommer ve Paxson, 2010). Cihaz başına ayrı model eğitme fikri, davranışı "
+        "kararlı IoT cihazlarında başarıyla uygulanmıştır (Meidan vd., 2018). Bu çalışma, cihaza özgü normal davranış "
         "profillerinin bu soruna katkısını incelemektedir."),
       p("Bu rapor bir ara ilerleme raporudur. Verilen sonuçlar tek bir eğitim ve tek bir test "
         "gününe dayanmakta olup genellenemez. İzole sanal laboratuvar ortamı henüz kurulmamış, "
         "kendi trafik deneylerimiz henüz yapılmamıştır.", NOT)]
 
-# ---------- 2. Yapılan çalışmalar ----------
-s += [p("2. RAPOR DÖNEMİNDE YAPILAN ÇALIŞMALAR", H1),
-      p("Raporlanan dönemde yürütülen çalışmaların iş akışı Şekil 1'de, ayrıntıları Tablo 2'de verilmiştir. Akışta, son testten sonra alarmların etiketlerle tutarlılığı denetlenmiş; tutarsızlığın kaynağı incelenerek etiket düzeltmesi yapılmış ve değerlendirme yinelenmiştir. Mevcut bilgisayar "
+# ---------- 2. İlgili çalışmalar ----------
+s += [p("2. İLGİLİ ÇALIŞMALAR VE KARŞILAŞTIRMA", H1),
+      p("Ağ trafiğinde anormallik tespiti uzun süredir çalışılan bir konudur. Bu bölümde projeye "
+        "en yakın çalışmalar dört başlıkta özetlenmekte ve projenin bu çalışmalardan farkı "
+        "Tablo 2'de karşılaştırılmaktadır."),
+      p("<b>Ağ geneli modeller.</b> Lakhina, Crovella ve Diot (2004), ağ bağlantılarındaki trafik "
+        "hacimlerine temel bileşen analizi (PCA) uygulayarak ağ genelindeki anormallikleri "
+        "tespit etmiştir. Bu tür yaklaşımlar trafiği bütün ağ düzeyinde modellediğinden tek tek "
+        "cihazların olağan davranışını ayrıca ele almaz."),
+      p("<b>Pratikte makine öğrenmesi ile saldırı tespiti.</b> Sommer ve Paxson (2010), makine "
+        "öğrenmesine dayalı anormallik tespitinin gerçek ağlarda yaygınlaşmamasının nedenlerini "
+        "tartışmış; yanlış alarmların yüksek maliyetini, ağ trafiğinin çeşitliliğini ve model "
+        "çıktısının operatör için anlamlı biçimde açıklanması gereğini vurgulamıştır. Bu projede "
+        "karşılaştırmaların sabit bir yanlış alarm bütçesinde yapılması ve alarmların özellik "
+        "düzeyinde gözlenen sapmalarla birlikte sunulması bu tartışmayla ilişkilidir."),
+      p("<b>Denetimsiz ve cihaza özgü modeller.</b> Mirsky vd. (2018) Kitsune sisteminde, paket "
+        "akışından konak, kanal ve soket bağlamlarında artımlı istatistikler çıkarıp bunları "
+        "çevrimiçi çalışan bir otokodlayıcı topluluğuyla puanlamıştır; sistem ağ geçidinde tek "
+        "bir model olarak çalışır. Meidan vd. (2018) ise N-BaIoT çalışmasında her IoT cihazı için "
+        "yalnızca zararsız trafikle ayrı bir derin otokodlayıcı eğitmiş ve Mirai ile BASHLITE "
+        "botnet saldırılarını tespit etmiştir. Cihaz başına model fikri bu projeye en yakın "
+        "yaklaşımdır; ancak IoT cihazlarının davranışı dar ve kararlıdır. Bu projede ise "
+        "davranışı daha değişken olan genel amaçlı bilgisayar ve sunucular incelenmekte, cihaz "
+        "başına modeller aynı yanlış alarm bütçesinde ortak model ve sabit eşikle doğrudan "
+        "karşılaştırılmaktadır."),
+      p("<b>Veri seti ve etiket kalitesi.</b> Engelen, Rimmer ve Joosen (2021), CICIDS2017 veri "
+        "setinde akış oluşturma ve etiketleme kaynaklı hatalar bildirmiş ve düzeltilmiş bir sürüm "
+        "önermiştir. Bu projede Bot trafiğine ilişkin bulunan etiket sorunu (Bölüm 6) da etiket "
+        "kalitesinin karşılaştırma sonuçlarını doğrudan etkileyebildiğini göstermektedir."),
+      tablo("Benzer çalışmalarla karşılaştırma",
+            [["Çalışma", "Veri", "Gözlem birimi", "Model kapsamı", "Yöntem", "Bu projeyle ilişkisi"],
+             ["Lakhina vd. (2004)", "Omurga ağ bağlantılarının trafiği", "Bağlantı başına trafik hacmi",
+              "Tek, ağ geneli", "PCA (alt uzay yöntemi)", "Ağ geneli bakış; cihaz düzeyinde profil yok."],
+             ["Sommer ve Paxson (2010)", "–", "–", "–", "Konum (tartışma) makalesi",
+              "Yanlış alarm maliyeti ve açıklanabilirlik, değerlendirme ölçütlerini yönlendirmiştir."],
+             ["Mirsky vd. (2018), Kitsune", "Yazarların kurduğu ağ ortamları", "Paket (çevrimiçi)",
+              "Tek model (konak, kanal ve soket istatistikleri)", "Otokodlayıcı topluluğu",
+              "Denetimsiz yaklaşım ortak; cihaz başına ayrı model kullanılmaz."],
+             ["Meidan vd. (2018), N-BaIoT", "Ticari IoT cihazları; Mirai ve BASHLITE",
+              "Paket akışından pencereli istatistikler", "Cihaz başına ayrı model",
+              "Derin otokodlayıcı", "En yakın yaklaşım; IoT yerine genel amaçlı cihazlar ve "
+              "aynı bütçede doğrudan karşılaştırma."],
+             ["Engelen vd. (2021)", "CICIDS2017", "Akış", "–", "Veri seti analizi ve yeniden etiketleme",
+              "Etiket hatalarının sonuçları etkilediği bulgusu bu projede de gözlenmiştir."],
+             ["Bu proje", "CICIDS2017 (Pazartesi, Cuma)", "Cihaz × 30 sn pencere (Zeek conn.log)",
+              "Ortak ve cihaz başına (karşılaştırmalı)", "Isolation Forest, sabit eşik",
+              "Aynı yanlış alarm bütçesinde üç yaklaşımın karşılaştırılması."]],
+            [2.6 * cm, 2.6 * cm, 2.4 * cm, 2.6 * cm, 2.3 * cm, 3.5 * cm]),
+      p("Bu karşılaştırmaya göre projenin odağı, yeni bir tespit algoritması önermek değil; cihaz "
+        "başına modellemenin genel amaçlı cihazlardan oluşan bir ağda yanlış alarm ve tespit "
+        "dengesine etkisini, ortak model ve sabit eşikle aynı koşullarda ölçmektir.")]
+
+# ---------- 3. Yapılan çalışmalar ----------
+def bolum3(): return [p("3. RAPOR DÖNEMİNDE YAPILAN ÇALIŞMALAR", H1),
+      p("Raporlanan dönemde yürütülen çalışmaların iş akışı Şekil 1'de, ayrıntıları Tablo 3'te verilmiştir. Akışta, son testten sonra alarmların etiketlerle tutarlılığı denetlenmiş; tutarsızlığın kaynağı incelenerek etiket düzeltmesi yapılmış ve değerlendirme yinelenmiştir. Mevcut bilgisayar "
         "olanaklarının yeterli olduğu görüldüğünden ek donanım, bulut sunucusu veya ücretli "
         "servis kullanılmamıştır."),
       sekil(grafik_is_akisi(), 4.4 / 9, "Rapor döneminde izlenen iş akışı."),
@@ -567,34 +613,34 @@ s += [p("2. RAPOR DÖNEMİNDE YAPILAN ÇALIŞMALAR", H1),
               "iki sürüm; tüm ayar ve sonuçlar kayıt altında."]],
             [1.0 * cm, 4.6 * cm, 10.4 * cm])]
 
-# ---------- 3. Yöntem ----------
-s += [p("3. YÖNTEM", H1),
-      p("3.1. Veri Akışı", H2),
+# ---------- 4. Yöntem ----------
+def bolum4(): return [p("4. YÖNTEM", H1),
+      p("4.1. Veri Akışı", H2),
       p("Analiz hattı altı aşamadan oluşmaktadır (Şekil 2). Ham trafik kaydı Zeek ile bağlantı "
-        "kayıtlarına dönüştürülmekte, bağlantılar cihaz ve zaman penceresine göre "
+        "kayıtlarına (conn.log; Zeek Project, t.y.) dönüştürülmekte, bağlantılar cihaz ve zaman penceresine göre "
         "gruplanmakta, her yöntem pencerelere bir anormallik puanı vermekte ve doğrulama "
         "verisinde belirlenen eşikle alarm üretilmektedir. Etiketler yalnızca son aşamada, "
         "değerlendirme için kullanılmaktadır."),
       sekil(grafik_akis(), 1.3 / 9, "Analiz hattının aşamaları."),
-      p("3.2. Özellikler", H2),
+      p("4.2. Özellikler", H2),
       p("Her cihaz (bağlantıyı başlatan IP adresi) ve 30 saniyelik pencere için şu 13 özellik "
         "hesaplanmıştır: bağlantı sayısı, farklı hedef IP ve port sayısı, gönderilen ve alınan "
         "bayt miktarı, paket sayısı, bağlantı süresinin ortalaması, medyanı ve en büyük değeri, "
         "TCP başarısız bağlantı oranı, UDP yanıtsız bağlantı oranı ile bağlantılar arası sürenin "
         "ortalaması ve standart sapması. IP adresi yalnızca kayıtları cihaza göre gruplamak için "
         "kullanılmış, modele girdi olarak verilmemiştir."),
-      p("3.3. Karşılaştırılan Yöntemler", H2),
+      p("4.3. Karşılaştırılan Yöntemler", H2),
       *sirali([
           "<b>Sabit eşik:</b> Her özellik için eğitim verisindeki 99. yüzdelik değer sınır kabul "
           "edilir; pencerenin puanı, sınırın en çok aşıldığı özelliğin aşım oranıdır.",
           "<b>Ortak Isolation Forest:</b> Bütün cihazların pencereleriyle eğitilen tek bir model "
-          "(Liu vd., 2008).",
+          "(Liu vd., 2008). Uygulamada scikit-learn kütüphanesi kullanılmıştır (Pedregosa vd., 2011).",
           "<b>Cihaz bazlı Isolation Forest:</b> Eğitimde en az 200 penceresi bulunan her cihaz "
           f"({ayar['gecmisli_cihaz_sayisi']} cihaz) için ayrı bir model eğitilir; geçmişi yetersiz "
           "veya yeni cihazlar ortak modelle puanlanır. Puanlar, tek bir eşik uygulanabilmesi için "
           "cihazın kendi eğitim puanlarının dağılımına göre ölçeklenir."]),
-      p("3.4. Deney Tasarımı", H2),
-      p("Veri, zaman sırası korunarak üç bölüme ayrılmıştır (Tablo 3). Her yöntemin eşiği "
+      p("4.4. Deney Tasarımı", H2),
+      p("Veri, zaman sırası korunarak üç bölüme ayrılmıştır (Tablo 4). Her yöntemin eşiği "
         "doğrulama verisinde aynı hedef yanlış alarm oranına (%0,5, %1 ve %2) göre seçilmiş; "
         "Cuma sonuçlarına bakılarak hiçbir model veya eşik ayarı değiştirilmemiştir. Isolation "
         "Forest yöntemleri beş farklı rastgele tohum (seed) ile tekrarlanmış ve ortalamaları "
@@ -612,10 +658,10 @@ s += [p("3. YÖNTEM", H1),
         "türüne göre yakalanan pencere oranı, olay düzeyinde yakalama ve tespit gecikmesi "
         "ölçülmüştür.")]
 
-# ---------- 4. Sorunlar ----------
-s += [p("4. KARŞILAŞILAN SORUNLAR VE ALINAN KARARLAR", H1),
+# ---------- 5. Sorunlar ----------
+def bolum5(): return [p("5. KARŞILAŞILAN SORUNLAR VE ALINAN KARARLAR", H1),
       p("Çalışma sırasında sonuçları doğrudan etkileyebilecek dört teknik konu belirlenmiş ve "
-        "gerekçeleriyle kayda geçirilmiştir (Tablo 4)."),
+        "gerekçeleriyle kayda geçirilmiştir (Tablo 5)."),
       tablo("Teknik sorunlar ve alınan kararlar",
             [["Konu", "Sorun", "Karar"],
              ["Zeek çalışma kipi", "Hızlı çalışan \"bare mode\", kaydın ortasından yakalanan "
@@ -644,11 +690,166 @@ s += [p("4. KARŞILAŞILAN SORUNLAR VE ALINAN KARARLAR", H1),
             "Enfekte makinelerden C&amp;C sunucusuna giden bağlantı sayısı ve resmî etikete göre "
             "normal sayılan pencerelerdeki alarm oranı (cihaz bazlı IF, %1 bütçe).")]
 
-# ---------- 5. Bulgular ----------
-s += [p("5. BULGULAR", H1),
-      p("Düzeltilmiş etiketlerle %1 yanlış alarm bütçesinde elde edilen sonuçlar Tablo 5'te, "
+# ---------- 3. Önerilen sistem (yalnız birleşik sürüm) ----------
+UYG_EKRAN = KOK / "docs" / "film" / "varliklar" / "uygulama_ddos.png"
+def onerilen(): return [
+    p("3. ÖNERİLEN SİSTEM", H1),
+    p("Önerilen sistem, kayıtlı ağ trafiğini adım adım işleyerek her cihaz için olağan davranış "
+      "profili çıkaran, bu profilden sapan zaman pencerelerini anormallik puanıyla işaretleyen ve "
+      "sonuçları bir görselleştirme arayüzünde sunan bir analiz hattıdır. Bu bölümde sistemin "
+      "adımları sırasıyla açıklanmakta, ardından deney bulguları, tartışma ve sınırlılıklar "
+      "verilmektedir."),
+
+    p("3.1. Sistem Mimarisi", H2),
+    p("Sistem altı aşamadan oluşmaktadır (Şekil 1): (1) ham trafik kaydının (PCAP) alınması, "
+      "(2) Zeek ile bağlantı kayıtlarına dönüştürülmesi, (3) bağlantıların cihaz ve 30 saniyelik "
+      "zaman penceresine göre gruplanıp özelliklerin çıkarılması, (4) her pencereye bir anormallik "
+      "puanı verilmesi, (5) doğrulama verisinde belirlenen eşikle alarm üretilmesi ve (6) "
+      "alarmların değerlendirilmesi. Etiketler modele hiçbir aşamada verilmemekte, yalnızca son "
+      "aşamada değerlendirme için kullanılmaktadır."),
+    sekil(grafik_akis(), 1.3 / 9, "Önerilen sistemin analiz hattı."),
+
+    p("3.2. Çalışma Ortamı ve İş Akışı", H2),
+    p("Bütün çalışmalar kişisel bir bilgisayarda yürütülmüş; mevcut olanakların yeterli olduğu "
+      "görüldüğünden ek donanım, bulut sunucusu veya ücretli servis kullanılmamıştır (Tablo 3). "
+      "Rapor döneminde izlenen iş akışı Şekil 2'de verilmiştir. Akışta, son testten sonra "
+      "alarmların etiketlerle tutarlılığı denetlenmiş; tutarsızlığın kaynağı incelenerek etiket "
+      "düzeltmesi yapılmış ve değerlendirme yinelenmiştir."),
+    sekil(grafik_is_akisi(), 4.4 / 9, "Rapor döneminde izlenen iş akışı."),
+    tablo("Çalışma ortamı",
+          [["Bileşen", "Açıklama"],
+           ["Donanım", "MacBook Air (Apple M4, arm64), 16 GB RAM, yaklaşık 110 GB boş disk."],
+           ["Yazılım", f"macOS, Homebrew, Python {ayar['python']}, Zeek 9.0; pandas, "
+            "scikit-learn, streamlit, plotly; Git sürüm kontrolü."],
+           ["Görselleştirme", "SwiftUI ile geliştirilen Ağ Gözlem macOS uygulaması (Bölüm 3.9)."]],
+          [3.2 * cm, 12.8 * cm]),
+
+    p("3.3. Veri Seti", H2),
+    p("İlk aşamada araştırma amaçlı ücretsiz erişilebilen CICIDS2017 veri seti (Sharafaldin vd., "
+      "2018) kullanılmıştır. Veri setinden yalnızca normal trafik içeren Pazartesi kaydı (10,8 GB) "
+      "ile Bot, PortScan ve DDoS saldırılarını içeren Cuma kaydı (8,8 GB) ve bunlara ait etiketli "
+      "akış dosyaları (272 MB) indirilmiş; dosyaların MD5 özetleri resmî değerlerle "
+      "doğrulanmıştır. Veri, zaman sırası korunarak eğitim, doğrulama ve son test olmak üzere üç "
+      "bölüme ayrılmıştır (Tablo 4). Modeller yalnızca normal trafikle eğitilmekte, Cuma kaydı "
+      "ise yalnızca son testte kullanılmaktadır."),
+    tablo("Veri bölümlemesi",
+          [["Bölüm", "Kaynak", "Pencere sayısı"],
+           ["Eğitim", "Pazartesi, ilk 5 saat (yalnızca normal trafik)",
+            f"{ayar['egitim_pencere']:,}".replace(",", ".")],
+           ["Doğrulama", "Pazartesi, son ~3 saat (eşik seçimi)",
+            f"{ayar['dogrulama_pencere']:,}".replace(",", ".")],
+           ["Son test", "Cuma, tamamı (~8 saat); Bot, PortScan, DDoS",
+            f"{ayar['test_pencere']:,}".replace(",", ".")]],
+          [3.0 * cm, 9.5 * cm, 3.5 * cm]),
+
+    p("3.4. Veri Ön İşleme", H2),
+    p("Ham paket kayıtları Zeek ile bağlantı kayıtlarına (conn.log; Zeek Project, t.y.) "
+      "dönüştürülmüştür. Her kayıt satırı bir bağlantıyı; başlangıç zamanını, kaynak ve hedef "
+      "adresi ile portu, protokolü, süresini, iki yönde aktarılan bayt ve paket sayısını ve "
+      "bağlantı durumunu içerir. İşleme Pazartesi kaydı için 66 s, Cuma kaydı için 68 s sürmüş; "
+      "en yüksek bellek kullanımı yaklaşık 140 MB olmuştur. Ön işleme sırasında sonuçları "
+      "doğrudan etkileyebilecek üç konu belirlenmiş ve Tablo 5'teki kararlar alınmıştır."),
+    tablo("Ön işlemede karşılaşılan sorunlar ve alınan kararlar",
+          [["Konu", "Sorun", "Karar"],
+           ["Zeek çalışma kipi", "Hızlı çalışan \"bare mode\", kaydın ortasından yakalanan "
+            "bağlantıların yönünü ters yazmaktadır; bu durum trafiğin yanlış cihaza atfedilmesine "
+            "yol açar.", "Tam kip kullanılmış; örnek kayıtta standart çıktıyla birebir aynı sonuç "
+            "elde edilmiştir."],
+           ["UDP ve başarısız bağlantı", "Tek yönlü normal UDP trafiği (ör. mDNS) Zeek'te S0 "
+            "durumunda görünmekte ve tamamen başarısız sayılmaktadır.",
+            "Başarısız bağlantı oranı yalnızca TCP için hesaplanmış; UDP için ayrı bir yanıtsız "
+            "bağlantı oranı tanımlanmıştır."],
+           ["Etiket zaman damgaları", "Etiket dosyalarındaki saatler yerel saattir (UTC−3), "
+            "dakika çözünürlüğündedir ve ÖÖ/ÖS bilgisi içermez (\"1:00\" = 13:00).",
+            "Saat 8'den küçükse 12 eklenmiş; eşleşme Zeek'in UTC zamanlarıyla doğrulanmıştır."]],
+          [3.2 * cm, 6.8 * cm, 6.0 * cm]),
+
+    p("3.5. Özellik Çıkarımı", H2),
+    p("Bağlantılar, bağlantıyı başlatan IP adresine (cihaz) ve başlangıç zamanının düştüğü 30 "
+      "saniyelik pencereye göre gruplanmış ve her cihaz × pencere çifti için Tablo 6'daki 13 "
+      "özellik hesaplanmıştır. Yalnızca etkinlik bulunan pencereler üretilmiş, hesaplanamayan "
+      "değerler (ör. tek bağlantılı pencerede süre farkı) sıfır kabul edilmiştir. IP adresi "
+      "yalnızca kayıtları gruplamak için kullanılmış, modele girdi olarak verilmemiştir. Bayt ve "
+      "sayı özellikleri çok çarpık dağıldığından modele verilmeden önce logaritmik ölçeğe "
+      "(log(1 + x)) dönüştürülmüştür."),
+    tablo("Cihaz × pencere özellikleri",
+          [["No", "Özellik", "Açıklama"],
+           ["1", "Bağlantı sayısı", "Pencerede cihazın başlattığı bağlantı sayısı"],
+           ["2", "Farklı hedef IP", "Bağlanılan farklı adres sayısı"],
+           ["3", "Farklı hedef port", "Bağlanılan farklı port sayısı"],
+           ["4", "Gönderilen bayt", "Cihazdan karşı tarafa aktarılan toplam bayt"],
+           ["5", "Alınan bayt", "Karşı taraftan cihaza aktarılan toplam bayt"],
+           ["6", "Paket sayısı", "İki yöndeki toplam paket sayısı"],
+           ["7–9", "Bağlantı süresi", "Ortalama, medyan ve en büyük değer"],
+           ["10", "TCP başarısız oranı", "Kurulamayan veya reddedilen TCP bağlantılarının oranı"],
+           ["11", "UDP yanıtsız oranı", "Karşı taraftan hiç paket gelmeyen UDP bağlantılarının oranı"],
+           ["12–13", "Bağlantılar arası süre", "Ardışık bağlantılar arasındaki sürenin ortalaması ve "
+            "standart sapması"]],
+          [1.4 * cm, 4.2 * cm, 10.4 * cm]),
+
+    p("3.6. Anormallik Puanlama Modelleri", H2),
+    p("Her yöntem yalnızca eğitim bölümündeki normal pencerelerle eğitilmekte ve her pencereye, "
+      "büyüdükçe daha olağan dışı olduğunu gösteren bir anormallik puanı vermektedir. Üç yöntem "
+      "karşılaştırılmaktadır:"),
+    *sirali([
+        "<b>Sabit eşik:</b> Her özellik için eğitim verisindeki 99. yüzdelik değer sınır kabul "
+        "edilir; pencerenin puanı, sınırın en çok aşıldığı özelliğin aşım oranıdır.",
+        "<b>Ortak Isolation Forest:</b> Bütün cihazların pencereleriyle eğitilen tek bir model "
+        "(Liu vd., 2008). Model 200 ağaç ve ağaç başına 256 örnekle, scikit-learn kütüphanesiyle "
+        "kurulmuştur (Pedregosa vd., 2011).",
+        "<b>Cihaz bazlı Isolation Forest:</b> Eğitimde en az 200 penceresi bulunan her cihaz "
+        f"({ayar['gecmisli_cihaz_sayisi']} cihaz) için aynı ayarlarla ayrı bir model eğitilir; "
+        "geçmişi yetersiz veya yeni cihazlar ortak modelle puanlanır. Puanlar, tek bir eşik "
+        "uygulanabilmesi için cihazın kendi eğitim puanlarının dağılımına göre ölçeklenir."]),
+
+    p("3.7. Eşik Belirleme ve Alarm Üretimi", H2),
+    p("Puanlar yöntemler arasında doğrudan karşılaştırılamadığından her yöntemin alarm eşiği "
+      "doğrulama verisinde ayrı ayrı belirlenmiştir. Hedef yanlış alarm oranı r ise eşik, "
+      "doğrulama puanlarının (1 − r) yüzdeliğidir; böylece üç yöntem de aynı yanlış alarm "
+      "bütçesiyle çalışır. Deneylerde %0,5, %1 ve %2 bütçeleri kullanılmıştır. Eşiği aşan her "
+      "pencere bir alarm üretir. Cuma sonuçlarına bakılarak hiçbir model veya eşik ayarı "
+      "değiştirilmemiş; Isolation Forest yöntemleri beş farklı rastgele tohum (seed) ile "
+      "tekrarlanmış ve ortalamaları raporlanmıştır."),
+
+    p("3.8. Etiketleme ve Değerlendirme", H2),
+    p("Veri setinin etiketli akış dosyalarındaki saldırı akışlarından (adres çifti, dakika) "
+      "kümesi çıkarılmış; bir Zeek bağlantısı, adres çifti aynı dakikada (±1 dakika) bir saldırı "
+      "akışında geçiyorsa o saldırı türüyle etiketlenmiştir. İçinde en az bir saldırı bağlantısı "
+      "bulunan pencere saldırı penceresi sayılmıştır. Değerlendirmede saat başına yanlış alarm, "
+      "alarm kesinliği (precision), ROC-AUC, saldırı türüne göre yakalanan pencere oranı, olay "
+      "düzeyinde yakalama ve tespit gecikmesi ölçülmüştür."),
+    p("Değerlendirme sırasında resmî etiketlerin Bot trafiğini 12:59'da sonlandırdığı görülmüştür "
+      "(Şekil 3). Enfekte olduğu bilinen beş makinenin (192.168.10.5, .8, .9, .14, .15) C&amp;C "
+      "sunucusuyla (205.174.165.73) bağlantıları gün boyunca sürerken resmî etiketler bu trafiği "
+      "öğleden sonra normal olarak işaretlemektedir. CICIDS2017 etiketlerindeki benzer hatalar "
+      "literatürde de bildirilmiştir (Engelen vd., 2021). Bu nedenle bu makineler ile C&amp;C "
+      "sunucusu arasındaki bütün bağlantıların Bot sayıldığı, belgelere dayalı düzeltilmiş bir "
+      "etiket sürümü oluşturulmuş ve iki sürümün sonuçları da raporlanmıştır."),
+    sekil(grafik_bot_saat(), 3.2 / 9,
+          "Enfekte makinelerden C&amp;C sunucusuna giden bağlantı sayısı ve resmî etikete göre "
+          "normal sayılan pencerelerdeki alarm oranı (cihaz bazlı IF, %1 bütçe)."),
+
+    p("3.9. Görselleştirme Arayüzü", H2),
+    p("Analiz sonuçları, SwiftUI ile geliştirilen Ağ Gözlem adlı macOS uygulamasıyla "
+      "görselleştirilmektedir (Şekil 4). Uygulamanın verileri deneyle aynı ayarlarla üretilir. "
+      "Uygulama Cuma kaydını hızlandırılmış olarak (1×–300×) yeniden oynatır; ağ haritasında "
+      "cihazları anormallik düzeylerine göre renklendirir, alarmları zaman, cihaz ve anormallik "
+      "yüzdeliğiyle listeler ve seçilen cihazın özelliklerini kendi normal üst sınırıyla "
+      "karşılaştırır (ör. bağlantı sayısı normalin 5,3 katı). Bu göstergeler gözlenen "
+      "değişimleri gösterir; modelin kararının kesin nedeni olarak yorumlanmamalıdır."),
+    sekil(UYG_EKRAN, 956 / 1600, "Ağ Gözlem uygulamasının ana ekranı: Cuma, 16:09:30 (DDoS "
+          "saldırısı sırasında)."),
+]
+if BIRLESIK:
+    s += onerilen()
+else:
+    s += bolum3() + bolum4() + bolum5()
+
+# ---------- 6. Bulgular ----------
+s += [p("6. BULGULAR", H1),
+      p(f"Düzeltilmiş etiketlerle %1 yanlış alarm bütçesinde elde edilen sonuçlar Tablo {_tablo_no[0] + 1}{bulunma(_tablo_no[0] + 1)}, "
         "saldırı türlerine göre yakalama oranları ve farklı bütçelerdeki Bot yakalama oranı "
-        "Şekil 4'te verilmiştir. Saldırı sütunları, ilgili saldırıya ait pencerelerin yüzde "
+        f"Şekil {_sekil_no[0] + 1}{bulunma(_sekil_no[0] + 1)} verilmiştir. Saldırı sütunları, ilgili saldırıya ait pencerelerin yüzde "
         "kaçında alarm üretildiğini göstermektedir."),
       sonuc_tablosu("Düzeltilmiş etiketlerle sonuçlar (%1 yanlış alarm bütçesi)", duz, 0.01),
       sekil(grafik_yakalama(), 3.3 / 9,
@@ -658,15 +859,15 @@ s += [p("5. BULGULAR", H1),
         f"{virgul(duz.loc[(0.005, 'cihaz_bazli_if')].yanlis_alarm_saat_basi)} yanlış alarm "
         "üretirken Bot yakalama oranları sırasıyla "
         f"{yuzde(duz.loc[(0.005, 'cihaz_bazli_if')].yakalama_Bot)} ve "
-        f"{yuzde(duz.loc[(0.005, 'ortak_if')].yakalama_Bot)} olmuştur (Tablo 6). Resmî "
+        f"{yuzde(duz.loc[(0.005, 'ortak_if')].yakalama_Bot)} olmuştur (Tablo {_tablo_no[0] + 1}). Resmî "
         "etiketlerle yapılan değerlendirmede ise öğleden sonraki Bot trafiği normal sayıldığından "
         "Isolation Forest yöntemlerinin yanlış alarm sayısı belirgin biçimde yüksek görünmektedir "
-        "(Tablo 7)."),
+        f"(Tablo {_tablo_no[0] + 2})."),
       sonuc_tablosu("Düzeltilmiş etiketlerle sonuçlar (%0,5 yanlış alarm bütçesi)", duz, 0.005),
       sonuc_tablosu("Resmî etiketlerle sonuçlar (%1 yanlış alarm bütçesi)", resmi, 0.01)]
 
-# ---------- 6. Tartışma ----------
-s += [p("6. TARTIŞMA", H1),
+# ---------- 7. Tartışma ----------
+s += [p("7. TARTIŞMA", H1),
       p("Hipotezin \"benzer tespit oranında daha az yanlış alarm\" biçimi bu deneyde "
         "desteklenmemiştir: aynı bütçede cihaz bazlı yöntem ile ortak modelin yanlış alarm "
         f"sayıları benzerdir (saatte {virgul(cb1.yanlis_alarm_saat_basi)} ve "
@@ -678,17 +879,20 @@ s += [p("6. TARTIŞMA", H1),
       p("Cihaz bazlı yaklaşımın zayıf kaldığı durum, saldırganın geçmişi olmayan bir adres "
         "olmasıdır. DDoS ve PortScan saldırılarının kaynağı olan 172.16.0.1 adresi Pazartesi "
         "günü yalnızca bir pencerede görüldüğünden bu adres için cihaz modeli "
-        "oluşturulamamıştır. Hacimsel bir saldırı olan DDoS'ta en basit yöntem olan sabit eşik "
+        "oluşturulamamıştır. Bu, cihaz başına modellemenin doğal bir sınırıdır: N-BaIoT gibi "
+        "çalışmalarda da her cihaz için önce zararsız trafikle bir model eğitilmesi gerekir "
+        "(Meidan vd., 2018). Hacimsel bir saldırı olan DDoS'ta en basit yöntem olan sabit eşik "
         f"pencerelerin {yuzde(se1.yakalama_DDoS)}'ünü yakalamıştır. Bu bulgular, yöntemlerin "
         "birbirini tamamlayabileceğini ve araştırma sorusunun \"hangi yöntem hangi tür sapmada "
         "üstündür?\" yönünde daraltılabileceğini düşündürmektedir."),
       p("Resmî ve düzeltilmiş etiketlerle elde edilen sonuçlar arasındaki büyük fark, etiket "
-        "kalitesinin karşılaştırmanın sonucunu belirleyebileceğini göstermektedir. Bu nedenle "
+        "kalitesinin karşılaştırmanın sonucunu belirleyebileceğini göstermektedir; CICIDS2017 "
+        "için benzer bir sonuca Engelen vd. (2021) de ulaşmıştır. Bu nedenle "
         "ilerleyen aşamada kendi laboratuvar ortamımızda, trafik üretim sisteminin tuttuğu "
         "bağımsız olay günlüğüyle etiketlenmiş deneyler yapılması planlanmaktadır.")]
 
-# ---------- 7. Sınırlılıklar ----------
-s += [p("7. SINIRLILIKLAR", H1),
+# ---------- 8. Sınırlılıklar ----------
+s += [p("8. SINIRLILIKLAR", H1),
       *maddeler([
           "Tek bir eğitim ve tek bir test günü kullanılmıştır; Cuma kaydında yalnızca 9 olay "
           "bulunduğundan olay düzeyindeki metrikler kaba kalmaktadır.",
@@ -704,22 +908,32 @@ s += [p("7. SINIRLILIKLAR", H1),
 # ---------- Kaynaklar ----------
 s += [p("KAYNAKLAR", H1),
       *[p(k, KAY) for k in [
-          "Engelen, G., Rimmer, V. ve Joosen, W. (2021). Troubleshooting an intrusion detection "
+          "<a name=\"kay_engelen\"/>Engelen, G., Rimmer, V. ve Joosen, W. (2021). Troubleshooting an intrusion detection "
           "dataset: The CICIDS2017 case study. <i>IEEE Security and Privacy Workshops (SPW)</i>, 7–12.",
-          "Liu, F. T., Ting, K. M. ve Zhou, Z.-H. (2008). Isolation forest. <i>Eighth IEEE "
+          "<a name=\"kay_lakhina\"/>Lakhina, A., Crovella, M. ve Diot, C. (2004). Diagnosing network-wide traffic anomalies. "
+          "<i>ACM SIGCOMM Computer Communication Review</i>, 34(4), 219–230.",
+          "<a name=\"kay_liu\"/>Liu, F. T., Ting, K. M. ve Zhou, Z.-H. (2008). Isolation forest. <i>Eighth IEEE "
           "International Conference on Data Mining (ICDM)</i>, 413–422.",
-          "Pedregosa, F. vd. (2011). Scikit-learn: Machine learning in Python. <i>Journal of "
+          "<a name=\"kay_meidan\"/>Meidan, Y., Bohadana, M., Mathov, Y., Mirsky, Y., Shabtai, A., Breitenbacher, D. ve "
+          "Elovici, Y. (2018). N-BaIoT—Network-based detection of IoT botnet attacks using deep "
+          "autoencoders. <i>IEEE Pervasive Computing</i>, 17(3), 12–22.",
+          "<a name=\"kay_mirsky\"/>Mirsky, Y., Doitshman, T., Elovici, Y. ve Shabtai, A. (2018). Kitsune: An ensemble of "
+          "autoencoders for online network intrusion detection. <i>Network and Distributed System "
+          "Security Symposium (NDSS)</i>.",
+          "<a name=\"kay_pedregosa\"/>Pedregosa, F. vd. (2011). Scikit-learn: Machine learning in Python. <i>Journal of "
           "Machine Learning Research</i>, 12, 2825–2830.",
-          "Sharafaldin, I., Lashkari, A. H. ve Ghorbani, A. A. (2018). Toward generating a new "
+          "<a name=\"kay_sharafaldin\"/>Sharafaldin, I., Lashkari, A. H. ve Ghorbani, A. A. (2018). Toward generating a new "
           "intrusion detection dataset and intrusion traffic characterization. <i>4th International "
           "Conference on Information Systems Security and Privacy (ICISSP)</i>, 108–116.",
-          "Zeek Project. (t.y.). <i>conn.log reference</i>. "
+          "<a name=\"kay_sommer\"/>Sommer, R. ve Paxson, V. (2010). Outside the closed world: On using machine learning for "
+          "network intrusion detection. <i>IEEE Symposium on Security and Privacy</i>, 305–316.",
+          "<a name=\"kay_zeek\"/>Zeek Project. (t.y.). <i>conn.log reference</i>. "
           "https://docs.zeek.org/en/master/reference/logs/conn.html"]]]
 
 # ---------- Ek ----------
 s += [p("EK-A. YENİDEN ÇALIŞTIRMA BİLGİLERİ", H1),
       p(f"Bütün kod ve ayarlar Git deposunda tutulmaktadır. Çalışma ortamı: Python {ayar['python']}, "
-        f"scikit-learn {ayar['sklearn']}, pandas {ayar['pandas']}, Zeek 9.0.0, macOS 15.7 (arm64). "
+        f"scikit-learn {ayar['sklearn']} (Pedregosa vd., 2011), pandas {ayar['pandas']}, Zeek 9.0.0, macOS 15.7 (arm64). "
         "Deney aşağıdaki komutlarla yeniden üretilebilir:", N0),
       p("<font face='Courier' size='9'>.venv/bin/python src/zeek_isle.py &lt;pcap&gt; &lt;cikti_dizini&gt;<br/>"
         ".venv/bin/python src/deney_cicids.py --etiket duzeltilmis</font>",
